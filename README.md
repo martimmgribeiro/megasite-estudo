@@ -20,4 +20,4 @@ Os pesos, os simulacros e os resumos são material de estudo, não são material
 
 ## Bibliotecas
 
-[KaTeX](https://github.com/KaTeX/KaTeX) (MIT) em `katex/`, [Anthropic SDK](https://github.com/anthropics/anthropic-sdk-typescript) (MIT) em `anthropic.js` e [Pyodide](https://github.com/pyodide/pyodide) (MPL 2.0) em `py/`.
+[KaTeX](https://github.com/KaTeX/KaTeX) (MIT) em `katex/`, [Geist](https://github.com/vercel/geist-font) (OFL) em `letra/`, [Anthropic SDK](https://github.com/anthropics/anthropic-sdk-typescript) (MIT) em `anthropic.js` e [Pyodide](https://github.com/pyodide/pyodide) (MPL 2.0) em `py/`.
