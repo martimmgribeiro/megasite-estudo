@@ -79,11 +79,14 @@ const goRun = () => run.phase === 'test' ? '#s-'+run.id : at(run.uc, run.topic);
 const runName = () => run.phase === 'test' ? SIMS[run.id].name : topic(uc(run.uc), run.topic).name;
 const tid = t => t === '_rev' ? 'rev' : t;
 const at = (u, t) => '#t-'+u+'-'+tid(t);
+function diasCom(all, sc, edit, off){
+  const ctx = { log:S.log, today:today(), now:nowM(), keep:run?.phase !== 'break' ? run : null, edit };
+  return fill(allocate(all, sc, START, off, ctx), all, S.temas.done, ctx);
+}
 function compute(){
   const all = ucs(), sc = {}, st = {};
   for (const c of all){ st[c.id] = standing(c, S.perfil.grades, target(c)); sc[c.id] = score(c, S.perfil.grades, target(c), conf(c)); }
-  const ctx = { log:S.log, today:today(), now:nowM(), keep:run?.phase !== 'break' ? run : null, edit:S.perfil.edit };
-  const days = fill(allocate(all, sc, START, S.perfil.off, ctx), all, S.temas.done, ctx);
+  const days = diasCom(all, sc, S.perfil.edit, S.perfil.off);
   // minutos feitos mais os que ainda faltam
   const n = {}; S.log.forEach(l => n[l.uc] = (n[l.uc] ?? 0)+l.min); for (const d of days) for (const x of d.items) if (x && !x.log && !x.missed) n[x.uc] = (n[x.uc] ?? 0)+30;
   P = { all, st, sc, days, n, byN:[...all].sort((a,b) => (n[b.id] ?? 0)-(n[a.id] ?? 0)), byDate:[...all].sort((a,b) => (a.exam.date+(a.exam.time ?? '')).localeCompare(b.exam.date+(b.exam.time ?? ''))) };
@@ -226,7 +229,7 @@ function vTema(){
 <div class="foot">${prev ? `<a href="${at(u, prev.id)}">Anterior: ${esc(prev.name)}</a>` : '<span></span>'}${nx ? `<a style="text-align:right" href="${at(u, nx.id)}">Seguinte: ${esc(nx.name)}</a>` : ''}</div>`;
 }
 // ---------- editar e analisar o plano ----------
-let edDia = null, analise = null;
+let edDia = null;
 // sessões que ainda se podem mudar: não estão feitas, a hora não passou e não coincidem com uma prova
 const abertas = d => d.date < today() ? [] : d.free.filter(i => !d.items[i]?.log && !(d.date === today() && mins(SLOTS[i][1]) <= nowM()) && !(run && run.date === d.date && run.slot === i));
 const vivas = d => P.byDate.filter(c => c.exam.date > d.date || (c.exam.date === d.date && c.exam.time));
@@ -254,22 +257,50 @@ Cadeiras (código: situação):
 ${P.byDate.map(c => { const s = P.st[c.id], falta = c.topics.filter(t => !S.temas.done[c.id+'.'+t.id]), W = c.topics.reduce((a,t) => a+t.w, 0), m = S.log.filter(l => l.uc === c.id).reduce((a,l) => a+l.min, 0); return `- ${c.id}: ${c.name}, prova a ${c.exam.date}${c.exam.time ? ' às '+c.exam.time : ''}. ${s.goal == null ? 'O objetivo já não depende desta prova ou não é possível' : 'Precisa de '+num(s.goal)+' para o objetivo de '+target(c)}. Matéria ${conf(c)}. Já estudou ${hours(m)}. Previsto no total: ${hours(P.n[c.id] ?? 0)}. Temas por dominar, com o peso na prova: ${falta.map(t => `${t.id} = ${t.name} (${Math.round(t.w/W*100)}%)`).join('; ') || 'nenhum'}.`; }).join('\n')}
 Plano, sessões por dia:
 ${P.days.filter(d => d.date >= today()).map(d => { const f = d.items.filter(x => x?.missed).map(x => x.uc); return `- ${d.date} (${wk(d.date)}): ${d.off ? 'folga' : contas(d)}${d.exams.length ? '. Dia de prova: '+d.exams.join(', ') : ''}${f.length ? '. Ficou por fazer: '+f.join(', ') : ''}${d.edited ? '. Editado à mão' : ''}`; }).join('\n')}`;
-async function analisar(){
-  if (!window.gemini.pronto()){ window.gemini.abre(); return; }
-  const eu = analise = { espera:true }; render();
-  try {
-    const j = await window.gemini.json(`Analisa este plano de estudo e diz o que deve mudar para cumprir os objetivos. Tem em conta as datas das provas, a nota que falta, a matéria mais fraca, o que ficou por fazer e as vésperas de prova. Propõe no máximo cinco trocas, só as que fazem mesmo diferença. Se o plano estiver bem, devolve a lista vazia. Responde só com JSON, sem mais texto, neste formato: {"resumo":"duas ou três frases dirigidas à pessoa","mudancas":[{"data":"AAAA-MM-DD","tirar":"código","por":"código","sessoes":2,"motivo":"uma frase"}]}. Em "tirar" usa uma cadeira que esteja nesse dia. Em "por" usa uma cadeira cuja prova seja depois desse dia.`);
-    const ids = UCS.map(c => c.id);
-    const m = (Array.isArray(j.mudancas) ? j.mudancas : []).filter(x => x && ids.includes(x.tirar) && ids.includes(x.por) && x.tirar !== x.por && x.sessoes >= 1 && uc(x.por).exam.date > x.data && P.days.some(d => d.date === x.data && abertas(d).some(i => d.items[i]?.uc === x.tirar))).slice(0, 5);
-    if (analise === eu) analise = { resumo:String(j.resumo ?? ''), m:m.map(x => ({ ...x, sessoes:Math.min(9, Math.floor(x.sessoes)), motivo:String(x.motivo ?? '') })) };
-  } catch (e) { if (analise === eu) analise = { erro:e instanceof SyntaxError ? 'Não percebi a resposta do Gemini. Tenta outra vez.' : window.gemini.porque(e) }; }
-  if (view === 'plano') later();
+// Análise do plano com regras fixas: o mesmo plano dá sempre a mesma lista, e depois de a aplicar toda não sobra nada.
+// Cada mudança é simulada antes de procurar a seguinte.
+const MIN_VESPERA = 6, FOLGA_TOTAL = 3; // sessões na véspera; desvio que se aceita face ao plano automático
+function editDe(d){ return SLOTS.map((_,i) => d.slots[i] ? d.slots[i]+(d.items[i]?.pin ? '.'+d.items[i].topic : '') : ''); }
+const abertasDe = (d, u) => abertas(d).filter(i => d.items[i]?.uc === u);
+const totais = ds => { const n = {}; for (const d of ds) for (const x of d.items) if (x && !x.missed) n[x.uc] = (n[x.uc] ?? 0)+1; return n; };
+function falha1(ds, ideal){
+  const t = today(), fut = P.byDate.filter(c => c.exam.date > t), n = totais(ds), eve = (d, u) => fut.some(c => c.id === u && c.exam.date === addDays(d.date, 1));
+  // 1. a véspera é da prova do dia seguinte
+  for (const c of fut){ const d = ds.find(x => x.date === addDays(c.exam.date, -1)); if (!d || d.date < t) continue;
+    if (d.off) return { tipo:'folga', data:d.date, motivo:`É a véspera da prova de ${c.short} e está marcada como folga.` };
+    const tem = d.items.filter(x => x && !x.missed && x.uc === c.id).length, outras = fut.filter(o => o.id !== c.id).map(o => [o.id, abertasDe(d, o.id).length]).filter(x => x[1]).sort((a,b) => b[1]-a[1]);
+    if (tem < MIN_VESPERA && outras.length) return { tipo:'troca', data:d.date, tirar:outras[0][0], por:c.id, sessoes:Math.min(MIN_VESPERA-tem, outras[0][1]), motivo:`É a véspera da prova de ${c.short} e ${tem ? 'só tinha '+secs(tem) : 'não tinha nenhuma sessão'} dessa cadeira.` }; }
+  // dia onde se pode tirar de "de" para dar a "para": primeiro os editados, nunca a véspera de "de"
+  const onde = (de, para) => ds.filter(d => d.date >= t && !d.off && d.date < para.exam.date && !eve(d, de) && abertasDe(d, de).length).sort((x,y) => !!y.edited-!!x.edited || (x.date < y.date ? -1 : 1))[0];
+  // 2. cada tema por dominar precisa de pelo menos uma sessão
+  const abre = c => ds.reduce((s,d) => s+(d.date >= t ? d.items.filter(x => x && !x.missed && !x.log && x.uc === c.id).length : 0), 0), tm = c => c.topics.filter(x => !S.temas.done[c.id+'.'+x.id]).length;
+  for (const c of fut){ const f = tm(c)-abre(c); if (f <= 0) continue;
+    for (const o of fut.filter(o => o.id !== c.id && abre(o)-tm(o) > 1).sort((x,y) => (abre(y)-tm(y))-(abre(x)-tm(x)))){ const d = onde(o.id, c); if (d) return { tipo:'troca', data:d.date, tirar:o.id, por:c.id, sessoes:Math.min(f, abertasDe(d, o.id).length, Math.floor((abre(o)-tm(o))/2)), motivo:`${c.short} tinha ${tm(c)} temas por dominar e só ${secs(abre(c))} até à prova.` }; } }
+  // 3. as tuas mudanças não podem deixar uma cadeira muito abaixo do tempo de que precisa
+  const dv = c => (n[c.id] ?? 0)-(ideal[c.id] ?? 0);
+  for (const c of [...fut].sort((x,y) => dv(x)-dv(y))){ if (dv(c) > -FOLGA_TOTAL) break;
+    for (const o of fut.filter(o => dv(o) > 0 && o.id !== c.id && abre(o)-tm(o) > 1).sort((x,y) => dv(y)-dv(x))){ const d = onde(o.id, c); if (d) return { tipo:'troca', data:d.date, tirar:o.id, por:c.id, sessoes:Math.min(-dv(c), dv(o), abertasDe(d, o.id).length, abre(o)-tm(o)), motivo:`${c.short} ficou com menos ${secs(-dv(c))} do que precisa para o teu objetivo.` }; } }
+  return null;
 }
+function analisaPlano(){
+  let edit = clone(S.perfil.edit ?? {}), off = [...S.perfil.off]; const l = [], visto = new Set();
+  for (let k = 0; k < 40; k++){
+    const ds = diasCom(P.all, P.sc, edit, off), m = falha1(ds, totais(diasCom(P.all, P.sc, {}, off))); if (!m) break;
+    const ch = JSON.stringify([edit, off]); if (visto.has(ch)) break; visto.add(ch);
+    if (m.tipo === 'folga') off = off.filter(x => x !== m.data);
+    else { const d = ds.find(x => x.date === m.data), e = editDe(d); abertasDe(d, m.tirar).slice(-m.sessoes).forEach(i => e[i] = m.por); edit = { ...edit, [m.data]:e }; }
+    const u = l.find(x => x.tipo === 'troca' && m.tipo === 'troca' && x.data === m.data && x.tirar === m.tirar && x.por === m.por); if (u) u.sessoes += m.sessoes; else l.push(m);
+  }
+  return { l, edit, off };
+}
+const fraseM = m => m.tipo === 'folga' ? `${rel(m.data)}, ${shortD(m.data)}: tirar a folga` : `${rel(m.data)}, ${shortD(m.data)}: ${secs(m.sessoes)} de ${uc(m.tirar).short} para ${uc(m.por).short}`;
+const aplicaM = m => m.tipo === 'folga' ? change('perfil', p => { p.off = p.off.filter(x => x !== m.data); }) : trocar(m.data, m.tirar, m.por, m.sessoes);
+function aplicaTudo(){ const r = analisaPlano(); if (r.l.length) change('perfil', p => { p.edit = r.edit; p.off = r.off; }); return r.l; }
+let analise = null;
 function vAnalise(){
-  const a = analise, b = t => `<button class="btn ${a ? 'quiet sm' : ''}" data-analisa>${t}</button>`;
-  if (!a) return `<div class="row" style="margin-top:18px">${b('Analisar o meu plano')}</div>`;
-  if (a.espera) return '<section class="card" role="status"><p class="mut">O Gemini está a analisar o teu plano. Pode demorar um minuto.</p></section>';
-  return `<section class="card"><div class="hd"><h2>O que deves mudar</h2>${b('Analisar outra vez')}</div>${a.erro ? `<p class="bad">${esc(a.erro)}</p>` : `<p>${esc(a.resumo)}</p>${a.m.length ? `<ul class="list" style="margin-top:14px">${a.m.map((x,i) => `<li><div class="line t"><div><b>${rel(x.data)}, ${shortD(x.data)}: ${secs(x.sessoes)} de ${esc(uc(x.tirar).short)} para ${esc(uc(x.por).short)}</b><span class="small mut">${esc(x.motivo)}</span></div>${x.ok ? `<span class="small ${x.ok > 0 ? 'good' : 'mut'}">${x.ok > 0 ? 'Aplicada' : 'Já não se aplica'}</span>` : `<button class="btn quiet sm" data-aplica="${i}">Aplicar</button>`}</div></li>`).join('')}</ul>` : ''}`}</section>`;
+  if (!analise) return '<div class="row" style="margin-top:18px"><button class="btn" data-analisa>Analisar o meu plano</button></div>';
+  const { l } = analise = analisaPlano(), regra = `<p class="small mut" style="margin-top:12px">Vejo três coisas: pelo menos ${MIN_VESPERA} sessões na véspera de cada prova, uma sessão ou mais para cada tema por dominar, e tempo suficiente por cadeira para o teu objetivo.</p>`;
+  return `<section class="card" aria-live="polite">${l.length ? `<div class="hd"><h2>${l.length === 1 ? 'Muda uma coisa' : `Muda ${l.length} coisas`}</h2>${l.length > 1 ? '<button class="btn sm" data-tudo>Aplicar tudo</button>' : ''}</div><ul class="list">${l.map((m,i) => `<li><div class="line t"><div><b>${esc(fraseM(m))}</b><span class="small mut">${esc(m.motivo)}</span></div><button class="btn quiet sm" data-aplica="${i}">Aplicar</button></div></li>`).join('')}</ul>` : '<h2>O teu plano está bem</h2><p>Não precisas de mudar nada.</p>'}${regra}</section>`;
 }
 function vPlano(){
   const mn = {}; S.log.forEach(l => mn[l.uc] = (mn[l.uc] ?? 0)+l.min);
@@ -531,8 +562,9 @@ document.addEventListener('click', e => {
   else if ('edia' in d){ edDia = d.edia || null; if (view !== 'plano' && edDia) location.hash = 'plano'; else render(); if (edDia) setTimeout(() => $('#d-'+edDia)?.scrollIntoView({ block:'start' }), 60); }
   else if (d.repor) change('perfil', p => { p.edit = { ...p.edit }; delete p.edit[d.repor]; });
   else if (d.troca){ const de = $('#tr-de').value, para = $('#tr-para').value; if (de !== para) trocar(d.troca, de, para); }
-  else if ('analisa' in d) analisar();
-  else if (d.aplica){ const x = analise?.m?.[d.aplica]; if (x){ x.ok = trocar(x.data, x.tirar, x.por, x.sessoes) || -1; later(); } }
+  else if ('analisa' in d){ analise = {}; render(); }
+  else if ('tudo' in d) aplicaTudo();
+  else if (d.aplica){ const m = analise?.l?.[d.aplica]; if (m) aplicaM(m); }
   else if (d.off) change('perfil', p => { p.off = p.off.includes(d.off) ? p.off.filter(x => x !== d.off) : [...p.off, d.off]; });
   else if (d.solve) editLog(d.solve, { solved:true });
   else if (d.drop) dropLog(d.drop);
@@ -609,6 +641,7 @@ const funcoes = [
   { name:'abrir_pagina', description:'Abre uma página do site. Para um tema, indica cadeira e tema. Para uma cadeira, indica só a cadeira.', parameters:obj({ pagina:str('Página', ['hoje','estudar','testes','calendario','plano','notas','duvidas','rever','tema']), cadeira:str('Código da cadeira', ucE), tema:str('Código do tema') }, ['pagina']) },
   { name:'trocar_sessoes', description:'Troca num dia do plano sessões de uma cadeira por outra. O resto do dia fica igual e os outros dias ajustam-se.', parameters:obj({ data:str('AAAA-MM-DD'), tirar:str('Cadeira a tirar', ucE), por:str('Cadeira a pôr', ucE), sessoes:{ type:'INTEGER', description:'Quantas sessões de 30 minutos. Sem este valor troca todas.' } }, ['data','tirar','por']) },
   { name:'mudar_sessao', description:'Muda a cadeira ou o tema de uma sessão, pela hora a que começa.', parameters:obj({ data:str('AAAA-MM-DD'), hora:str('Hora de início', SLOTS.map(s => s[0])), cadeira:str('Cadeira, ou livre para deixar a hora vazia', [...ucE, 'livre']), tema:str('Código do tema. Sem este valor o site escolhe.') }, ['data','hora','cadeira']) },
+  { name:'analisar_plano', description:'Analisa o plano com as regras do site e devolve a lista completa do que mudar. Com aplicar a verdadeiro, faz todas as mudanças.', parameters:obj({ aplicar:{ type:'BOOLEAN', description:'Verdadeiro só se a pessoa pediu para aplicar.' } }, []) },
   { name:'marcar_folga', description:'Marca ou tira a folga de um dia.', parameters:obj({ data:str('AAAA-MM-DD'), folga:{ type:'BOOLEAN' } }, ['data','folga']) },
   { name:'repor_dia', description:'Volta ao plano automático num dia que foi editado.', parameters:obj({ data:str('AAAA-MM-DD') }, ['data']) },
   { name:'comecar_sessao', description:'Abre um tema e começa já o contador de 30 minutos.', parameters:obj({ cadeira:str('Código da cadeira', ucE), tema:str('Código do tema') }, ['cadeira','tema']) },
@@ -627,6 +660,7 @@ function faz(nome, a){
     const n = trocar(d.date, de.id, p.id, a.sessoes >= 1 ? Math.floor(a.sessoes) : 9); return n ? fim(`${cap(dia)}: ${secs(n)} de ${de.short} para ${p.short}`) : { erro:`Nesse dia não há sessões de ${de.short} por fazer.` }; }
   if (nome === 'mudar_sessao'){ const i = SLOTS.findIndex(s => s[0] === a.hora); if (!d || i < 0) return { erro:'Falta o dia ou a hora.' }; if (d.off || !abertas(d).includes(i)) return { erro:'Essa sessão já não se pode mudar.' }; if (c && !vivas(d).some(x => x.id === c.id)) return { erro:`A prova de ${c.short} já passou nesse dia.` };
     mudaDia(d.date, e => { e[i] = c ? c.id+(t ? '.'+t.id : '') : ''; }); return fim(`${cap(dia)} às ${a.hora}: ${c ? c.short+(t ? ', '+t.name : '') : 'livre'}`); }
+  if (nome === 'analisar_plano'){ const l = a.aplicar ? aplicaTudo() : analisaPlano().l, v = l.map(m => ({ mudar:fraseM(m), motivo:m.motivo })); return !l.length ? { resultado:'O plano está bem. Não há nada a mudar.' } : a.aplicar ? { feito:`Plano ajustado: ${l.length === 1 ? 'uma mudança' : l.length+' mudanças'}`, desfaz:true, mudancas:v } : { mudancas:v }; }
   if (nome === 'marcar_folga'){ if (!d) return { erro:'Falta o dia.' }; change('perfil', p => { p.off = p.off.filter(x => x !== d.date); if (a.folga) p.off.push(d.date); }); return fim(a.folga ? `Folga ${dia}` : `Sem folga ${dia}`); }
   if (nome === 'repor_dia'){ if (!d?.edited) return { erro:'Esse dia não foi editado.' }; change('perfil', p => { p.edit = { ...p.edit }; delete p.edit[d.date]; }); return fim(`${cap(dia)}: plano automático`); }
   if (nome === 'comecar_sessao'){ if (!c || !t) return { erro:'Falta a cadeira ou o tema.' }; if (run && run.phase !== 'break') return { erro:'Já há um contador a decorrer.' }; const n = next(); begin(n && n.date === today() && n.uc === c.id && n.topic === t.id ? n : { uc:c.id, topic:t.id }); return { feito:`Contador a decorrer: ${c.short}, ${t.name}` }; }

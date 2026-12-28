@@ -14,7 +14,7 @@ mem(localStorage, 'api', null); // chave do chat antigo
 const SYS = `És o assistente de estudo do site "Época de exames", de um estudante do 1.º ano de Engenharia Informática da Universidade de Aveiro. Responde em português de Portugal, de forma direta e curta. Trata a pessoa por tu e usa linguagem neutra quanto ao género.
 Em baixo tens os dados do site neste momento: horário de hoje, plano, notas, provas, temas, simulacros, dúvidas e a página aberta. Usa-os para responder. Se te perguntarem o que estudar agora, diz a hora, a cadeira, o tema e porquê.
 Se a página aberta for um tema, o resumo dele já vem nos dados. Usa a mesma notação e o mesmo método. Chama ler_tema só quando precisares do resumo ou dos exercícios de outro tema. Não chames funções para perguntas que os dados já respondem, e se precisares de várias chama-as todas de uma vez.
-Podes mexer no site com as funções. Muda alguma coisa só quando a pessoa o pedir ou aceitar a tua sugestão, e depois diz numa frase o que mudou. Nunca digas que mudaste algo se a função devolveu erro.
+Podes mexer no site com as funções. Se te pedirem para analisar ou melhorar o plano, ou para dizer o que mudar nele, chama analisar_plano e diz exatamente o que ela devolver. Não acrescentes outras mudanças ao plano, e se estiver tudo bem diz só isso. Muda alguma coisa só quando a pessoa o pedir ou aceitar a tua sugestão, e depois diz numa frase o que mudou. Nunca digas que mudaste algo se a função devolveu erro.
 Num exercício, dá primeiro uma pista ou o passo seguinte. Dá a resolução completa quando a pedirem. Confirma as contas antes de responder. Não inventes regras das cadeiras nem datas: se não estão nos dados, diz isso.
 Escreve matemática em LaTeX entre $ (na linha) ou $$ (em destaque) e código em blocos com três acentos graves. Usa pouca formatação e não mostres os códigos internos dos temas.`;
 // Markdown das respostas para a marcação do site; siteTexto() escapa tudo o que não é marcação
@@ -75,9 +75,9 @@ async function corre(modelo, corpo, show, signal, chegou){
   return { parts, fim };
 }
 // passa ao modelo seguinte quando um está no limite, em baixo ou não existe para esta chave
-async function pedeAlgum(corpo, show, signal, qual = modo){
-  let ult; const l = MODOS[qual]; for (const x of l){ const m = x[0]; if (cheio[m] > Date.now()) continue;
-    try { return await pede(x, corpo, show, signal, x === l.at(-1) ? 60000 : ESPERA[qual]); } catch (e) { if (signal.aborted || ![404, 429, 500, 503].includes(e.code)) throw e; ult = e; cheio[m] = Date.now()+(e.code === 404 ? 864e5 : 6e4); } }
+async function pedeAlgum(corpo, show, signal){
+  let ult; const l = MODOS[modo]; for (const x of l){ const m = x[0]; if (cheio[m] > Date.now()) continue;
+    try { return await pede(x, corpo, show, signal, x === l.at(-1) ? 60000 : ESPERA[modo]); } catch (e) { if (signal.aborted || ![404, 429, 500, 503].includes(e.code)) throw e; ult = e; cheio[m] = Date.now()+(e.code === 404 ? 864e5 : 6e4); } }
   throw ult ?? falha(429);
 }
 const base = () => ({ systemInstruction:{ parts:[{ text:SYS+'\n\n'+window.site.dados() }] }, generationConfig:{} });
@@ -143,9 +143,7 @@ window.gemini = {
   // pergunta numa conversa nova, a partir de um botão do site
   pergunta(t){ mostra(true); if (!key || dentro) return; nova(); send(t); },
   continua(id){ mostra(true); if (key) nova(mem(localStorage, 'conv.'+id) ?? [], id); },
-  tem:id => !!mem(localStorage, 'conv.'+id), esquece:id => { mem(localStorage, 'conv.'+id, null); if (conv === id){ conv = null; save(); draw(); } },
-  // uma resposta em JSON, fora da conversa
-  async json(t){ const b = base(); b.generationConfig.responseMimeType = 'application/json'; const r = await pedeAlgum({ ...b, contents:[{ role:'user', parts:[{ text:t }] }] }, () => {}, new AbortController().signal, 'fundo'); return JSON.parse(textOf(r)); }
+  tem:id => !!mem(localStorage, 'conv.'+id), esquece:id => { mem(localStorage, 'conv.'+id, null); if (conv === id){ conv = null; save(); draw(); } }
 };
 $('#chat').inert = true; if (mem(sessionStorage, 'chatopen') && innerWidth > 1100 && document.body.dataset.porta === 'aberta') mostra(true);
 }
