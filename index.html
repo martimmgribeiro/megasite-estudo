@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="pt-PT"><head><meta charset="utf-8">
+<title>Megasite de estudo</title>
+<meta name="description" content="Plano de estudo diário para uma época de exames universitária, com cinco cadeiras. Tem sessões de 30 minutos com contador, resumos de todos os temas, exercícios com dicas e resolução, e a nota que falta tirar em cada prova. Simulacros com tempo e nota, revisão espaçada e editor de Python com testes. Aspeto simples, claro ou escuro, com um só azul. Também: planeador de estudo, pomodoro, sebenta, calculadora de notas.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="katex/katex.min.css">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<header><nav aria-label="Páginas"><a href="#hoje">Hoje</a><a href="#estudar">Estudar</a><a href="#testes">Testes</a><a href="#plano">Plano</a><a href="#notas">Notas</a><button id="modo" type="button" aria-label="Mudar de modo"><svg class="lua" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z"/></svg><svg class="sol" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M5 5l1.7 1.7M17.3 17.3 19 19M19 5l-1.7 1.7M6.7 17.3 5 19"/></svg></button></nav></header>
+<div id="bar" hidden></div>
+<p id="notice" role="status" hidden></p>
+<main id="app"></main>
+<dialog id="end" aria-labelledby="endT"><form id="endF">
+<div><h2 id="endT">Sessão feita</h2><p class="mut" id="endS"></p></div>
+<label>O que ficou por perceber?<textarea id="endN" rows="3"></textarea></label>
+<label class="chk" id="endMl"><input type="checkbox" id="endM">Já domino este tema</label>
+<div class="row"><button class="btn">Guardar</button><button class="btn quiet" type="button" data-act="more">Mais 5 minutos</button><button class="btn quiet" type="button" data-act="drop">Não guardar</button></div>
+</form></dialog>
+<script src="katex/katex.min.js"></script>
+<script>const RESUMOS = {}, EXERCICIOS = {};</script>
+<script src="resumos/ac.js"></script><script src="resumos/alga.js"></script><script src="resumos/fp.js"></script><script src="resumos/calc.js"></script><script src="resumos/iei.js"></script>
+<script src="resumos/ex-ac.js"></script><script src="resumos/ex-alga.js"></script><script src="resumos/ex-fp.js"></script><script src="resumos/ex-calc.js"></script><script src="resumos/ex-iei.js"></script><script src="resumos/extra.js"></script>
+<script src="plan.js"></script><script src="data.js"></script><script src="datapath.js"></script><script src="treino.js"></script><script src="sims.js"></script><script src="python.js"></script><script src="app.js"></script>
+</body></html>
