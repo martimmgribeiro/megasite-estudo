@@ -239,8 +239,24 @@ ${s.open.length ? sliderOf(c, s) : ''}<div class="field"><label for="t-${c.id}">
 <div class="field"><label for="c-${c.id}">Como está a matéria</label><select id="c-${c.id}" data-conf="${c.id}">${[['fraca','Fraca'],['media','Média'],['forte','Forte']].map(([v,n]) => `<option value="${v}" ${v === conf(c) ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
 <div class="field"><label for="ed-${c.id}">Dia da prova</label><input type="date" id="ed-${c.id}" data-exam="${c.id}.date" value="${esc(c.exam.date)}"></div>
 <div class="field"><label for="eh-${c.id}">Hora</label><input type="time" id="eh-${c.id}" data-exam="${c.id}.time" value="${esc(c.exam.time ?? '')}"></div>
-<p style="margin-top:14px">${esc(c.rule)} ${esc(c.minText)}</p>${s.guess.length ? `<p class="mut" style="margin-top:8px">Sem nota: ${esc(s.guess.join(', ').toLowerCase())}. Até a pores, conta como ${target(c)} para o objetivo e como ${Math.min(10, target(c))} para passar.</p>` : ''}</div></details>`; }).join('')}</div>${window.claude ? '' : `<section><h2>Os teus dados</h2><p class="mut">Notas, sessões e exercícios ficam só neste navegador. Guarda uma cópia para os passares para outro computador ou telemóvel.</p><div class="row" style="margin-top:14px"><button class="btn quiet" data-copia>Guardar cópia</button><label class="btn quiet" for="abre">Abrir cópia</label><input type="file" id="abre" accept=".json,application/json" class="vh"></div></section>`}`;
+<p style="margin-top:14px">${esc(c.rule)} ${esc(c.minText)}</p>${s.guess.length ? `<p class="mut" style="margin-top:8px">Sem nota: ${esc(s.guess.join(', ').toLowerCase())}. Até a pores, conta como ${target(c)} para o objetivo e como ${Math.min(10, target(c))} para passar.</p>` : ''}</div></details>`; }).join('')}</div>${window.claude ? '' : `${cofre ? `<section><h2>Notas protegidas</h2>${aberto ? '<p class="mut">As notas estão à vista neste navegador.</p><div class="row" style="margin-top:14px"><button class="btn quiet" data-fecha>Esconder notas</button></div>' : '<form id="cofre"><label for="pw">Password para mostrar as notas</label><div class="row" style="margin-top:8px"><input id="pw" type="password" autocomplete="current-password" style="width:200px"><button class="btn">Mostrar</button></div><p class="bad" id="pwE" role="alert" style="margin-top:8px"></p></form>'}</section>` : ''}<section><h2>Os teus dados</h2><p class="mut">Notas, sessões e exercícios ficam só neste navegador. Guarda uma cópia para os passares para outro computador ou telemóvel.</p><div class="row" style="margin-top:14px"><button class="btn quiet" data-copia>Guardar cópia</button><label class="btn quiet" for="abre">Abrir cópia</label><input type="file" id="abre" accept=".json,application/json" class="vh"></div></section>`}`;
 }
+// Notas cifradas em notas.json (PBKDF2 + AES-GCM). A password não está no código: sem ela, o ficheiro não se decifra.
+let cofre = null, aberto = !!store.get('cofre');
+const b64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+async function abreCofre(pw){
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({ name:'PBKDF2', hash:'SHA-256', salt:b64(cofre.salt), iterations:cofre.n }, k, { name:'AES-GCM', length:256 }, false, ['decrypt']);
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name:'AES-GCM', iv:b64(cofre.iv) }, key, b64(cofre.ct))));
+}
+document.addEventListener('submit', async e => { if (e.target.id !== 'cofre') return; e.preventDefault();
+  const b = e.target.querySelector('button'), m = $('#pwE'); b.disabled = true; m.textContent = '';
+  let d; try { d = await abreCofre($('#pw').value); } catch { b.disabled = false; m.textContent = 'Password errada.'; return; }
+  store.set('cofre', { grades:S.perfil.grades, targets:S.perfil.targets, conf:S.perfil.conf }); aberto = true;
+  change('perfil', p => Object.assign(p, d, store.get('cofre.meu'))); render(); });
+function fechaCofre(){ const antes = store.get('cofre'), { grades, targets, conf } = S.perfil; store.set('cofre.meu', { grades, targets, conf }); store.set('cofre', null); // o que mudaste depois de abrir volta com a password
+  aberto = false; change('perfil', p => Object.assign(p, antes)); render(); }
+if (!window.claude) fetch('notas.json').then(r => r.ok ? r.json() : null).then(d => { cofre = d; if (d && view === 'notas') later(); }).catch(() => {});
 // cópia dos dados num ficheiro
 function saveCopy(){ const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ perfil:S.perfil, temas:S.temas, log:S.log })], { type:'application/json' })); a.download = 'estudo-'+today()+'.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
 async function openCopy(f){
@@ -387,6 +403,7 @@ document.addEventListener('click', e => {
   else if (box) exAct(box, d);
   else if (q && (d.ans != null || 'run' in d)) simAct(q, d);
   else if ('copia' in d) saveCopy();
+  else if ('fecha' in d) fechaCofre();
   else if (d.sim) beginSim(d.sim);
   else if ('againSim' in d){ store.set('corr.'+sid, null); render(); scrollTo(0,0); }
   else if (d.dp){ dpI = d.dp; $('#dp').innerHTML = DP[cur[1]](dpI); $(`[data-dp="${dpI}"]`).focus(); }

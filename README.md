@@ -8,7 +8,7 @@ Site para organizar o estudo para os exames de janeiro de cinco cadeiras do 1.º
 - **Python na página**, com testes automáticos.
 - **Notas**: quanto falta tirar em cada prova.
 
-Não precisa de instalação nem de servidor próprio. As notas e o progresso ficam só no navegador de quem usa o site e nunca são enviados. Em Notas dá para guardar uma cópia e abri-la noutro dispositivo.
+Não precisa de instalação nem de servidor próprio. As notas e o progresso ficam só no navegador de quem usa o site e nunca são enviados. Em Notas dá para guardar uma cópia e abri-la noutro dispositivo. O ficheiro `notas.json` está cifrado e só abre com a password do autor.
 
 Para correr no computador: `python3 -m http.server` nesta pasta e abrir `http://localhost:8000`.
 
