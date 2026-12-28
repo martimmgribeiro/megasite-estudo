@@ -299,7 +299,7 @@ function aplicaTudo(){ const r = analisaPlano(); if (r.l.length) change('perfil'
 let analise = null;
 function vAnalise(){
   if (!analise) return '<div class="row" style="margin-top:18px"><button class="btn" data-analisa>Analisar o meu plano</button></div>';
-  const { l } = analise = analisaPlano(), regra = `<p class="small mut" style="margin-top:12px">Vejo três coisas: pelo menos ${MIN_VESPERA} sessões na véspera de cada prova, uma sessão ou mais para cada tema por dominar, e tempo suficiente por cadeira para o teu objetivo.</p>`;
+  const h = analise.h, { l } = analise = { ...analisaPlano(), h }, regra = `<div class="row" style="margin-top:16px"><button class="btn quiet sm" data-analisa>Analisar outra vez</button><span class="small mut">Analisado às ${h}. Também se atualiza quando mudas o plano.</span></div><p class="small mut" style="margin-top:12px">Vejo três coisas: pelo menos ${MIN_VESPERA} sessões na véspera de cada prova, uma sessão ou mais para cada tema por dominar, e tempo suficiente por cadeira para o teu objetivo.</p>`;
   return `<section class="card" aria-live="polite">${l.length ? `<div class="hd"><h2>${l.length === 1 ? 'Muda uma coisa' : `Muda ${l.length} coisas`}</h2>${l.length > 1 ? '<button class="btn sm" data-tudo>Aplicar tudo</button>' : ''}</div><ul class="list">${l.map((m,i) => `<li><div class="line t"><div><b>${esc(fraseM(m))}</b><span class="small mut">${esc(m.motivo)}</span></div><button class="btn quiet sm" data-aplica="${i}">Aplicar</button></div></li>`).join('')}</ul>` : '<h2>O teu plano está bem</h2><p>Não precisas de mudar nada.</p>'}${regra}</section>`;
 }
 function vPlano(){
@@ -562,7 +562,7 @@ document.addEventListener('click', e => {
   else if ('edia' in d){ edDia = d.edia || null; if (view !== 'plano' && edDia) location.hash = 'plano'; else render(); if (edDia) setTimeout(() => $('#d-'+edDia)?.scrollIntoView({ block:'start' }), 60); }
   else if (d.repor) change('perfil', p => { p.edit = { ...p.edit }; delete p.edit[d.repor]; });
   else if (d.troca){ const de = $('#tr-de').value, para = $('#tr-para').value; if (de !== para) trocar(d.troca, de, para); }
-  else if ('analisa' in d){ analise = {}; render(); }
+  else if ('analisa' in d){ const n = new Date(); analise = { h:pad(n.getHours())+':'+pad(n.getMinutes())+':'+pad(n.getSeconds()) }; render(); $('[data-analisa]')?.focus({ preventScroll:true }); }
   else if ('tudo' in d) aplicaTudo();
   else if (d.aplica){ const m = analise?.l?.[d.aplica]; if (m) aplicaM(m); }
   else if (d.off) change('perfil', p => { p.off = p.off.includes(d.off) ? p.off.filter(x => x !== d.off) : [...p.off, d.off]; });
