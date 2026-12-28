@@ -32,7 +32,9 @@ function score(c, grades, target, conf){
   const s = standing(c, grades, target), need = Math.min(20, Math.max(7, s.goal ?? 20));
   return (c.ects/6) * (need/10)**1.8 * (0.5+s.share) * (CONF[conf] ?? 1);
 }
-// ctx = { log, today, now, keep }: o que ficou por fazer volta a contar para a cadeira nos dias seguintes
+// ctx = { log, today, now, keep, edit }: o que ficou por fazer volta a contar para a cadeira nos dias seguintes
+// edit[data] = 9 textos, um por sessão: '' livre, 'alga' cadeira, 'alga.det' cadeira e tema. Um dia editado fica como está e os outros ajustam-se.
+const pinOf = (ctx, d, i) => { const e = ctx?.edit?.[d]; return Array.isArray(e) ? String(e[i] ?? '').split('.') : null; };
 const missed = (ctx, d, i) => (d < ctx.today || (d === ctx.today && mins(SLOTS[i][1]) <= ctx.now)) && !(ctx.keep?.date === d && ctx.keep?.slot === i) && !ctx.log.some(l => l.date === d && l.slot === i);
 function allocate(ucs, sc, start, off, ctx){
   const last = ucs.map(c => c.exam.date).sort().at(-1), days = [], credit = {};
@@ -48,11 +50,14 @@ function allocate(ucs, sc, start, off, ctx){
     const before = free.filter(i => today.some(c => mins(SLOTS[i][1]) <= mins(c.exam.time)));
     before.forEach(i => slots[i] = today[0].id);
     const rest = free.filter(i => !before.includes(i)), live = ucs.filter(c => c.exam.date > d);
+    const fixo = Array.isArray(ctx?.edit?.[d]) && !off.includes(d);
+    if (fixo) free.forEach(i => { const u = pinOf(ctx, d, i)[0]; slots[i] = ucs.some(c => c.id === u && c.exam.date >= d) ? u : null; });
     if (rest.length && live.length){
       const urg = c => { const n = diff(d, c.exam.date); return sc[c.id] * 14/(n+4); }; // quanto mais perto a prova, mais pesa
       const tot = live.reduce((a,c) => a+urg(c), 0), got = {};
       live.forEach(c => credit[c.id] = (credit[c.id] ?? 0) + rest.length*urg(c)/tot);
-      let left = rest.length;
+      if (fixo) rest.forEach(i => { if (slots[i]) credit[slots[i]] = (credit[slots[i]] ?? 0)-1; });
+      let left = fixo ? 0 : rest.length;
       const give = (id,n) => { got[id] = (got[id] ?? 0)+n; credit[id] -= n; left -= n; };
       // véspera de prova: pelo menos 6 sessões só para ela
       let e = Math.min(6, left); for (let i = 0; eve.length && e > 0; i++, e--) give(eve[i % eve.length].id, 1);
@@ -70,7 +75,7 @@ function allocate(ucs, sc, start, off, ctx){
       slots.forEach((u,i) => { if (u && missed(ctx, d, i)) credit[u] = (credit[u] ?? 0)+1; });
       ctx.log.forEach(l => { if (l.date === d && l.slot == null) credit[l.uc] = (credit[l.uc] ?? 0)-l.min/30; });
     }
-    days.push({ date:d, slots, exams:today.map(c => c.id), off:off.includes(d) });
+    days.push({ date:d, slots, free, edited:fixo, exams:today.map(c => c.id), off:off.includes(d) });
   }
   return days;
 }
@@ -78,11 +83,12 @@ function allocate(ucs, sc, start, off, ctx){
 // A ordem é a do programa em data.js; cada sessão já feita num tema reduz o que lhe falta.
 function fill(days, ucs, done, ctx){
   const { log } = ctx;
+  const tema = (d, u, i) => { const t = d.edited && pinOf(ctx, d.date, i)[1]; return t && (t === '_rev' || ucs.find(c => c.id === u)?.topics.some(x => x.id === t)) ? t : null; };
   const out = days.map(d => ({ ...d, items: d.slots.map((u,i) => {
     const l = log.find(x => x.date === d.date && x.slot === i);
-    return l ? { uc:l.uc, topic:l.topic, log:l } : u ? { uc:u, topic:null, missed:missed(ctx, d.date, i) } : null; }) }));
+    return l ? { uc:l.uc, topic:l.topic, log:l } : u ? { uc:u, topic:tema(d, u, i), pin:!!tema(d, u, i), missed:missed(ctx, d.date, i) } : null; }) }));
   for (const c of ucs){
-    const open = out.flatMap(d => d.items.filter(x => x && x.uc === c.id && !x.log && !x.missed));
+    const open = out.flatMap(d => d.items.filter(x => x && x.uc === c.id && !x.log && !x.missed && !x.pin));
     const nrev = Math.min(open.length, Math.max(open.length ? 1 : 0, Math.round(open.length*0.25)));
     const study = open.slice(0, open.length-nrev), rev = open.slice(open.length-nrev);
     const times = t => log.filter(l => l.uc === c.id && l.topic === t.id).length;

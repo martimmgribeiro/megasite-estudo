@@ -3,7 +3,7 @@
 Site para organizar o estudo para os exames de janeiro de cinco cadeiras do 1.º ano de Engenharia Informática: AC, ALGA, FP, Cálculo e IEI.
 
 - **Calendário do mês** com provas, prazos e sessões, uma cor por cadeira.
-- **Plano diário** com sessões de 30 minutos e contador.
+- **Plano diário** com sessões de 30 minutos e contador. Cada dia pode ser editado e o Claude pode sugerir trocas.
 - **Resumos e exercícios** de todos os temas, com dicas e resolução.
 - **Simulacros** com tempo contado e nota.
 - **Python na página**, com testes automáticos.

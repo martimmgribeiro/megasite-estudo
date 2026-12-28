@@ -98,5 +98,9 @@ $('#chF').addEventListener('submit', e => { e.preventDefault(); if (ctl){ ctl.ab
 $('#chI').addEventListener('input', size);
 $('#chI').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); if (!ctl) send(e.target.value); } });
 $('#chat').addEventListener('keydown', e => { if (e.key === 'Escape') $('#chX').click(); });
-window.abrePainel = mostra; window.ligaDuv(); $('#chat').inert = true; if (mem(sessionStorage, 'chatopen') && innerWidth > 1100 && document.body.dataset.porta === 'aberta') mostra(true);
+window.abrePainel = mostra;
+// usado para analisar o plano: uma pergunta solta, fora da conversa
+window.podePerguntar = () => inside || !!key; window.porque = why;
+window.pergunta = async t => { const r = await (inside ? viaClaude : viaKey)([{ role:'user', content:t }], () => {}, new AbortController().signal); return textOf({ content:r.content }); };
+ window.ligaDuv(); $('#chat').inert = true; if (mem(sessionStorage, 'chatopen') && innerWidth > 1100 && document.body.dataset.porta === 'aberta') mostra(true);
 }

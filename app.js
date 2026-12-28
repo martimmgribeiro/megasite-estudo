@@ -15,7 +15,7 @@ const linkRow = l => `<div class="links">${l.map(([n,u]) => `<a href="${esc(u)}"
 const store = { get(k){ try { return JSON.parse(localStorage.getItem('mega.'+k)); } catch { return null; } },
                 set(k,v){ try { localStorage.setItem('mega.'+k, JSON.stringify(v)); } catch {} } };
 const vazio = () => ({ done:{}, ex:{}, rev:{}, sim:{}, duv:[] });
-const empty = () => ({ grades:{}, targets:{}, exams:{}, conf:{}, off:[] });
+const empty = () => ({ grades:{}, targets:{}, exams:{}, conf:{}, off:[], edit:{} });
 // ---------- modo claro e escuro ----------
 const dark = matchMedia('(prefers-color-scheme: dark)'), modoSite = () => document.documentElement.dataset.theme || (dark.matches ? 'dark' : 'light');
 let modo = store.get('modo');
@@ -82,7 +82,7 @@ const at = (u, t) => '#t-'+u+'-'+tid(t);
 function compute(){
   const all = ucs(), sc = {}, st = {};
   for (const c of all){ st[c.id] = standing(c, S.perfil.grades, target(c)); sc[c.id] = score(c, S.perfil.grades, target(c), conf(c)); }
-  const ctx = { log:S.log, today:today(), now:nowM(), keep:run?.phase !== 'break' ? run : null };
+  const ctx = { log:S.log, today:today(), now:nowM(), keep:run?.phase !== 'break' ? run : null, edit:S.perfil.edit };
   const days = fill(allocate(all, sc, START, S.perfil.off, ctx), all, S.temas.done, ctx);
   // minutos feitos mais os que ainda faltam
   const n = {}; S.log.forEach(l => n[l.uc] = (n[l.uc] ?? 0)+l.min); for (const d of days) for (const x of d.items) if (x && !x.log && !x.missed) n[x.uc] = (n[x.uc] ?? 0)+30;
@@ -147,7 +147,7 @@ function vHoje(){
 <div class="card side"><h2>${isT || !sess.length ? 'Hoje' : 'Feito hoje'}</h2>${ring(fz, sess.length, 'sessões feitas hoje', '--c:var(--acc)')}<dl><div><dt>Últimos 7 dias</dt><dd>${hours(wkM)}</dd></div><div><dt>Exercícios feitos</dt><dd>${exN}</dd></div></dl></div></div>
 ${rv ? `<a class="card go" href="#rever"><b>${rv === 1 ? '1 exercício' : rv+' exercícios'} para rever</b><span class="acc">Rever</span></a>` : ''}
 <section><h2>Provas</h2><div class="provas">${P.byDate.filter(c => c.exam.date >= today()).map(c => { const k = diff(today(), c.exam.date), s = P.st[c.id]; return `<a class="prova" style="${cv(c.id)}" href="#e-${c.id}"><b>${dot(c.id)}${esc(c.short)}</b><strong>${k === 0 ? 'Hoje' : k}</strong><span>${k === 0 ? '' : k === 1 ? 'dia' : 'dias'}</span><span class="small">${wk(c.exam.date)}, ${shortD(c.exam.date)}${c.exam.time ? ', '+esc(c.exam.time) : ''}</span><span class="small">${s.goal == null ? '' : 'Precisas de '+num(s.goal)}</span></a>`; }).join('')}</div></section>
-<div class="two">${d ? `<section class="card"><h2>${isT ? 'Plano de hoje' : rel(d.date)}</h2>${d.off ? '<p class="mut">Dia de folga.</p>' : ''}<ul class="list">${ex}${list}</ul></section>` : ''}
+<div class="two">${d ? `<section class="card"><div class="hd"><h2>${isT ? 'Plano de hoje' : rel(d.date)}</h2>${d.off || !abertas(d).length ? '' : `<button class="btn quiet sm" data-edia="${d.date}">Editar</button>`}</div>${d.off ? '<p class="mut">Dia de folga.</p>' : ''}<ul class="list">${ex}${list}</ul></section>` : ''}
 ${nx7.length ? `<section class="card"><h2>Próximos dias</h2><p class="small mut">Sessões de 30 minutos por dia</p>${columns(nx7)}${legend(UCS.map(c => c.id).filter(i => nx7.some(x => x.items.some(y => y?.uc === i && !y.missed))))}</section>` : ''}</div>`;
 }
 const exs = (u, t) => EXERCICIOS[u]?.[t] ?? [];
@@ -225,10 +225,56 @@ function vTema(){
   return `<p class="small"><a href="#e-${u}">${dot(u)}${esc(c.name)}</a></p><h1 style="margin-top:6px">${esc(t.name)}</h1><div class="row" style="margin-top:16px"><button class="btn sm" data-free="${u}|${t.id}" ${run && run.phase !== 'break' ? 'hidden' : ''}>Começar 30 minutos</button>${rev ? '' : `<label class="chk"><input type="checkbox" id="dom" data-done="${key}" ${S.temas.done[key] ? 'checked' : ''}>Já domino</label>`}</div>${body}
 <div class="foot">${prev ? `<a href="${at(u, prev.id)}">Anterior: ${esc(prev.name)}</a>` : '<span></span>'}${nx ? `<a style="text-align:right" href="${at(u, nx.id)}">Seguinte: ${esc(nx.name)}</a>` : ''}</div>`;
 }
+// ---------- editar e analisar o plano ----------
+let edDia = null, analise = null;
+// sessões que ainda se podem mudar: não estão feitas, a hora não passou e não coincidem com uma prova
+const abertas = d => d.date < today() ? [] : d.free.filter(i => !d.items[i]?.log && !(d.date === today() && mins(SLOTS[i][1]) <= nowM()) && !(run && run.date === d.date && run.slot === i));
+const vivas = d => P.byDate.filter(c => c.exam.date > d.date || (c.exam.date === d.date && c.exam.time));
+const opUc = (l, u) => l.map(c => `<option value="${c.id}" ${c.id === u ? 'selected' : ''}>${esc(c.short)}</option>`).join('');
+function editorDia(d){
+  const on = abertas(d), l = vivas(d), tem = [...new Set(on.map(i => d.items[i]?.uc).filter(Boolean))];
+  return `${tem.length ? `<div class="troca"><span>Trocar</span><select id="tr-de" aria-label="Cadeira a tirar">${opUc(tem.map(uc))}</select><span>por</span><select id="tr-para" aria-label="Cadeira a pôr">${opUc(l.filter(c => c.id !== tem[0]))}${l.length > 1 ? opUc(l.filter(c => c.id === tem[0])) : ''}<option value="">Livre</option></select><button class="btn sm" data-troca="${d.date}">Trocar</button></div>` : ''}
+${SLOTS.map((s,i) => { const x = d.items[i]; if (!on.includes(i)) return x ? `<div class="slot small"><span class="mut">${s[0]}</span><span><b>${esc(uc(x.uc).short)}</b> <span class="mut">${x.log ? 'Feita' : x.missed ? 'Passou a hora' : 'A decorrer'}</span></span></div>` : '';
+    const c = x && uc(x.uc), k = d.date+'-'+i; return `<div class="slot ed"><span class="mut small">${s[0]}</span><select id="eu-${k}" data-euc="${d.date}|${i}" aria-label="Cadeira às ${s[0]}">${opUc(l, x?.uc)}<option value="" ${x ? '' : 'selected'}>Livre</option></select>${c ? `<select id="et-${k}" data-ete="${d.date}|${i}" aria-label="Tema às ${s[0]}"><option value="">Automático${x.pin ? '' : ': '+esc(topic(c, x.topic).name)}</option>${[...c.topics, topic(c, '_rev')].map(t => `<option value="${t.id}" ${x.pin && x.topic === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select>` : '<span></span>'}</div>`; }).join('')}`;
+}
+// ao mudar uma sessão, o resto do dia fica como estava
+function mudaDia(date, fn){
+  const d = P.days.find(x => x.date === date); if (!d) return;
+  const e = SLOTS.map((_,i) => d.slots[i] ? d.slots[i]+(d.items[i]?.pin ? '.'+d.items[i].topic : '') : ''); fn(e, d);
+  change('perfil', p => { p.edit = { ...p.edit, [date]:e }; });
+}
+// troca até n sessões, a começar pelas últimas do dia; devolve quantas trocou
+function trocar(date, de, para, n = 9){
+  const d = P.days.find(x => x.date === date), l = d ? abertas(d).filter(i => (d.items[i]?.uc ?? '') === de).slice(-n) : [];
+  if (l.length) mudaDia(date, e => l.forEach(i => e[i] = para)); return l.length;
+}
+const contas = d => { const n = {}; d.items.forEach(x => { if (x && !x.missed) n[x.uc] = (n[x.uc] ?? 0)+1; }); return Object.entries(n).map(([u,k]) => `${u} ${k}`).join(', ') || 'nada'; };
+const dadosPlano = () => `Hoje é ${today()} (${longD(today())}), ${pad(Math.floor(nowM()/60))}:${pad(nowM()%60)}. Cada sessão tem 30 minutos.
+Cadeiras (código: situação):
+${P.byDate.map(c => { const s = P.st[c.id], falta = c.topics.filter(t => !S.temas.done[c.id+'.'+t.id]), W = c.topics.reduce((a,t) => a+t.w, 0), m = S.log.filter(l => l.uc === c.id).reduce((a,l) => a+l.min, 0); return `- ${c.id}: ${c.name}, prova a ${c.exam.date}${c.exam.time ? ' às '+c.exam.time : ''}. ${s.goal == null ? 'O objetivo já não depende desta prova ou não é possível' : 'Precisa de '+num(s.goal)+' para o objetivo de '+target(c)}. Matéria ${conf(c)}. Já estudou ${hours(m)}. Previsto no total: ${hours(P.n[c.id] ?? 0)}. Temas por dominar: ${falta.map(t => `${t.name} (${Math.round(t.w/W*100)}%)`).join('; ') || 'nenhum'}.`; }).join('\n')}
+Plano, sessões por dia:
+${P.days.filter(d => d.date >= today()).map(d => { const f = d.items.filter(x => x?.missed).map(x => x.uc); return `- ${d.date} (${wk(d.date)}): ${d.off ? 'folga' : contas(d)}${d.exams.length ? '. Dia de prova: '+d.exams.join(', ') : ''}${f.length ? '. Ficou por fazer: '+f.join(', ') : ''}${d.edited ? '. Editado à mão' : ''}`; }).join('\n')}`;
+async function analisar(){
+  if (!window.podePerguntar()){ window.abrePainel('duv'); if (projOk(S.perfil.proj)) levar(`Analisa o meu plano de estudo numa conversa só para isto, com o título "Analisar o plano de estudo". Diz-me o que devo alterar, com o dia, a cadeira a tirar, a cadeira a pôr e o motivo. No máximo cinco mudanças, da mais importante para a menos. Se o plano estiver bem, diz só isso. Não mudes nada no site.\n\n${dadosPlano()}`); return; }
+  const eu = analise = { espera:true }; render();
+  try {
+    const t = await window.pergunta(`Analisa este plano de estudo e diz o que deve mudar para cumprir os objetivos. Tem em conta as datas das provas, a nota que falta, a matéria mais fraca, o que ficou por fazer e as vésperas de prova. Propõe no máximo cinco trocas, só as que fazem mesmo diferença. Se o plano estiver bem, devolve a lista vazia.\n\n${dadosPlano()}\n\nResponde só com JSON, sem mais texto, neste formato: {"resumo":"duas ou três frases dirigidas à pessoa","mudancas":[{"data":"AAAA-MM-DD","tirar":"código","por":"código","sessoes":2,"motivo":"uma frase"}]}. Em "tirar" usa uma cadeira que esteja nesse dia. Em "por" usa uma cadeira cuja prova seja depois desse dia.`);
+    const j = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}')+1)), ids = UCS.map(c => c.id);
+    const m = (Array.isArray(j.mudancas) ? j.mudancas : []).filter(x => x && ids.includes(x.tirar) && ids.includes(x.por) && x.tirar !== x.por && x.sessoes >= 1 && uc(x.por).exam.date > x.data && P.days.some(d => d.date === x.data && abertas(d).some(i => d.items[i]?.uc === x.tirar))).slice(0, 5);
+    if (analise === eu) analise = { resumo:String(j.resumo ?? ''), m:m.map(x => ({ ...x, sessoes:Math.min(9, Math.floor(x.sessoes)), motivo:String(x.motivo ?? '') })) };
+  } catch (e) { if (analise === eu) analise = { erro:e instanceof SyntaxError ? 'Não percebi a resposta do Claude. Tenta outra vez.' : window.porque(e) }; }
+  if (view === 'plano') later();
+}
+function vAnalise(){
+  const a = analise, b = t => `<button class="btn ${a ? 'quiet sm' : ''}" data-analisa>${t}</button>`;
+  if (!a) return `<div class="row" style="margin-top:18px">${b('Analisar o meu plano')}</div>`;
+  if (a.espera) return '<section class="card" role="status"><p class="mut">O Claude está a analisar o teu plano. Pode demorar um minuto.</p></section>';
+  return `<section class="card"><div class="hd"><h2>O que deves mudar</h2>${b('Analisar outra vez')}</div>${a.erro ? `<p class="bad">${esc(a.erro)}</p>` : `<p>${esc(a.resumo)}</p>${a.m.length ? `<ul class="list" style="margin-top:14px">${a.m.map((x,i) => `<li><div class="line t"><div><b>${rel(x.data)}, ${shortD(x.data)}: ${secs(x.sessoes)} de ${esc(uc(x.tirar).short)} para ${esc(uc(x.por).short)}</b><span class="small mut">${esc(x.motivo)}</span></div>${x.ok ? `<span class="small ${x.ok > 0 ? 'good' : 'mut'}">${x.ok > 0 ? 'Aplicada' : 'Já não se aplica'}</span>` : `<button class="btn quiet sm" data-aplica="${i}">Aplicar</button>`}</div></li>`).join('')}</ul>` : ''}`}</section>`;
+}
 function vPlano(){
   const mn = {}; S.log.forEach(l => mn[l.uc] = (mn[l.uc] ?? 0)+l.min);
-  return `<h1>Plano</h1><p class="mut" style="margin-top:8px">Das 11:00 às 17:30, com almoço das ${LUNCH[0]} às ${LUNCH[1]}. O que ficar por fazer passa para os dias seguintes.</p><section class="card"><h2>Sessões por dia</h2>${columns(P.days.filter(d => d.date >= today()), true)}<div class="legend">${UCS.map(c => `<span>${dot(c.id)}${esc(c.short)}</span>`).join('')}<span><i class="flag" style="--c:var(--mut)"></i>Prova</span></div></section><section class="card"><h2>Tempo por cadeira</h2><p class="mut small">Tem mais tempo a cadeira em que te falta uma nota mais alta ou em que a matéria está mais fraca.</p>${P.byN.map(c => { const m = mn[c.id] ?? 0, p = P.n[c.id] ?? 0, mx = Math.max(1, ...Object.values(P.n)); return `<div class="hb" style="${cv(c.id)}" data-tip="${esc(`${c.short}\n${hours(m)} feitas\n${hours(p)} previstas`)}"><b>${esc(c.short)}</b><div><i style="width:${p/mx*100}%"></i><i class="on" style="width:${m/mx*100}%"></i></div><span class="small mut">${hours(m)} de ${hours(p)}</span></div>`; }).join('')}</section><section class="card"><h2>Dia a dia</h2>${P.days.filter(d => d.date >= today()).map(d => {
-    const b = blocks(d); return `<details class="acord" id="d-${d.date}"><summary class="line"><span>${wk(d.date)}, ${shortD(d.date)}</span><div>${d.exams.map(id => `<b class="acc">Prova de ${esc(uc(id).short)}${uc(id).exam.time ? ', '+esc(uc(id).exam.time) : ''}</b>`).join(' ')}${d.off ? '<span class="mut">Folga</span>' : `<span class="${d.exams.length ? 'small mut' : ''}">${b.map(x => `<span class="nb">${dot(x.uc)}${esc(uc(x.uc).short)} <span class="mut">${x.s.length}</span></span>`).join(' ')}</span>`}</div></summary><div class="in">${d.items.map((x,i) => x ? `<div class="slot small"><span class="mut">${SLOTS[i][0]}</span><span><b>${esc(uc(x.uc).short)}</b> ${x.missed ? '<span class="mut">Passou a hora</span>' : esc(topic(uc(x.uc), x.topic).name)}${x.log ? ' (feita)' : ''}</span></div>` : '').join('')}<div style="margin-top:12px"><button class="btn quiet sm" data-off="${d.date}">${d.off ? 'Voltar a estudar neste dia' : 'Marcar folga'}</button></div></div></details>`; }).join('')}</section>
+  return `<h1>Plano</h1><p class="mut" style="margin-top:8px">Das 11:00 às 17:30, com almoço das ${LUNCH[0]} às ${LUNCH[1]}. O que ficar por fazer passa para os dias seguintes.</p>${vAnalise()}<section class="card"><h2>Sessões por dia</h2>${columns(P.days.filter(d => d.date >= today()), true)}<div class="legend">${UCS.map(c => `<span>${dot(c.id)}${esc(c.short)}</span>`).join('')}<span><i class="flag" style="--c:var(--mut)"></i>Prova</span></div></section><section class="card"><h2>Tempo por cadeira</h2><p class="mut small">Tem mais tempo a cadeira em que te falta uma nota mais alta ou em que a matéria está mais fraca.</p>${P.byN.map(c => { const m = mn[c.id] ?? 0, p = P.n[c.id] ?? 0, mx = Math.max(1, ...Object.values(P.n)); return `<div class="hb" style="${cv(c.id)}" data-tip="${esc(`${c.short}\n${hours(m)} feitas\n${hours(p)} previstas`)}"><b>${esc(c.short)}</b><div><i style="width:${p/mx*100}%"></i><i class="on" style="width:${m/mx*100}%"></i></div><span class="small mut">${hours(m)} de ${hours(p)}</span></div>`; }).join('')}</section><section class="card"><h2>Dia a dia</h2>${P.days.filter(d => d.date >= today()).map(d => {
+    const b = blocks(d); return `<details class="acord" id="d-${d.date}" ${edDia === d.date ? 'open' : ''}><summary class="line"><span>${wk(d.date)}, ${shortD(d.date)}</span><div>${d.exams.map(id => `<b class="acc">Prova de ${esc(uc(id).short)}${uc(id).exam.time ? ', '+esc(uc(id).exam.time) : ''}</b>`).join(' ')}${d.off ? '<span class="mut">Folga</span>' : `<span class="${d.exams.length ? 'small mut' : ''}">${b.map(x => `<span class="nb">${dot(x.uc)}${esc(uc(x.uc).short)} <span class="mut">${x.s.length}</span></span>`).join(' ')}</span>`}</div></summary><div class="in">${edDia === d.date && !d.off ? editorDia(d) : d.items.map((x,i) => x ? `<div class="slot small"><span class="mut">${SLOTS[i][0]}</span><span><b>${esc(uc(x.uc).short)}</b> ${x.missed ? '<span class="mut">Passou a hora</span>' : esc(topic(uc(x.uc), x.topic).name)}${x.log ? ' (feita)' : ''}</span></div>` : '').join('')}<div class="row" style="margin-top:12px">${d.off || !abertas(d).length ? '' : `<button class="btn quiet sm" data-edia="${edDia === d.date ? '' : d.date}">${edDia === d.date ? 'Terminar' : 'Editar sessões'}</button>`}${d.edited ? `<button class="btn quiet sm" data-repor="${d.date}">Repor automático</button>` : ''}<button class="btn quiet sm" data-off="${d.date}">${d.off ? 'Voltar a estudar neste dia' : 'Marcar folga'}</button></div></div></details>`; }).join('')}</section>
 ${S.log.length ? `<section><h2>Sessões feitas</h2><ul class="list">${[...S.log].reverse().slice(0,60).map(l => `<li><div class="line"><span class="mut">${esc(shortD(l.date))}</span><div><b>${esc(uc(l.uc).short)}</b><span class="small mut">${esc(topic(uc(l.uc), l.topic).name)}, ${esc(l.min)} min</span></div><button class="btn quiet sm" data-drop="${esc(l.id)}">Apagar</button></div></li>`).join('')}</ul></section>` : ''}`;
 }
 // nota final se as provas de janeiro correrem com x; as notas que faltam contam com o objetivo
@@ -254,7 +300,7 @@ function vCal(){
   return `<div class="calh"><h1>${cap(fmt(m1, { month:'long' }))} <span class="mut">${mes.slice(0,4)}</span></h1><div class="row"><button class="btn quiet sm" data-mes="${prevM}" ${prevM < first ? 'disabled' : ''} aria-label="Mês anterior">‹</button><button class="btn quiet sm" data-mes="hoje">Hoje</button><button class="btn quiet sm" data-mes="${nextM}" ${nextM > last ? 'disabled' : ''} aria-label="Mês seguinte">›</button></div></div>
 <div class="tabs" role="group" aria-label="Mostrar cadeiras"><button data-so="" aria-pressed="${!soUc}">Todas</button>${UCS.map(c => `<button data-so="${c.id}" aria-pressed="${soUc === c.id}">${dot(c.id)}${esc(c.short)}</button>`).join('')}</div>
 <div class="calw"><div class="cal card"><div class="cdw">${['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].map(x => `<span>${x}</span>`).join('')}</div><div class="cg">${days.map(cell).join('')}</div><p class="small mut" style="margin-top:14px">Cor cheia: prova. Contorno: prazo. O número é a quantidade de sessões de 30 minutos.</p></div>
-<section class="card dia" aria-live="polite"><h2>${longD(d)}</h2>${i.ex.map(c => `<div class="ev ex big1" style="${cv(c.id)}"><b>Prova de ${esc(c.short)}</b> ${esc(c.exam.time ?? '')}</div>`).join('')}${i.pz.map(z => `<div class="ev pz big1" style="${cv(z.uc)}"><b>${esc(z.name)}</b></div>`).join('')}${i.off ? '<p class="mut">Dia de folga.</p>' : ''}${rows.length ? `<ul class="list">${rows.map(([h,u,tp,x,go]) => `<li><div class="line"><span class="mut">${h}</span><div><b>${dot(u)}${esc(uc(u).short)}</b><a class="small" href="${at(u, tp)}">${esc(topic(uc(u), tp).name)}</a></div>${go ? `<button class="btn quiet sm" data-start="${go}" aria-label="Começar ${esc(uc(u).short)} às ${h}">Começar</button>` : `<span class="small ${x === 'Feita' ? 'good' : 'mut'}">${x}</span>`}</div></li>`).join('')}</ul>` : i.off || i.ex.length || i.pz.length ? '' : `<p class="mut">${d < t ? 'Sem sessões registadas.' : 'Nada marcado.'}</p>`}</section></div>`;
+<section class="card dia" aria-live="polite"><div class="hd"><h2>${longD(d)}</h2>${p && d >= t && !p.off && abertas(p).length ? `<button class="btn quiet sm" data-edia="${d}">Editar</button>` : ''}</div>${i.ex.map(c => `<div class="ev ex big1" style="${cv(c.id)}"><b>Prova de ${esc(c.short)}</b> ${esc(c.exam.time ?? '')}</div>`).join('')}${i.pz.map(z => `<div class="ev pz big1" style="${cv(z.uc)}"><b>${esc(z.name)}</b></div>`).join('')}${i.off ? '<p class="mut">Dia de folga.</p>' : ''}${rows.length ? `<ul class="list">${rows.map(([h,u,tp,x,go]) => `<li><div class="line"><span class="mut">${h}</span><div><b>${dot(u)}${esc(uc(u).short)}</b><a class="small" href="${at(u, tp)}">${esc(topic(uc(u), tp).name)}</a></div>${go ? `<button class="btn quiet sm" data-start="${go}" aria-label="Começar ${esc(uc(u).short)} às ${h}">Começar</button>` : `<span class="small ${x === 'Feita' ? 'good' : 'mut'}">${x}</span>`}</div></li>`).join('')}</ul>` : i.off || i.ex.length || i.pz.length ? '' : `<p class="mut">${d < t ? 'Sem sessões registadas.' : 'Nada marcado.'}</p>`}</section></div>`;
 }
 function vNotas(){
   return `<h1>Notas</h1><p class="mut" style="margin-top:8px">Quanto tens de tirar na prova de janeiro. Abre uma cadeira para mudar notas, objetivo ou data.</p><section class="card"><h2>O que falta tirar</h2>${needs()}</section><section class="card"><h2>Por cadeira</h2>${P.byDate.map(c => { const s = P.st[c.id], g = k => S.perfil.grades[c.id+'.'+k];
@@ -525,6 +571,11 @@ document.addEventListener('click', e => {
   else if (d.tab){ tab = d.tab; render(); }
   else if ('remix' in d){ const y = scrollY; render(); scrollTo(0, y); }
   else if (d.act){ act[d.act](); if (view !== 'tema' && view !== 'rever' && !(view === 'sim' && run?.phase === 'test')) render(); else if (!run){ const s = app.querySelector('[data-free]'); if (s) s.hidden = false; } }
+  else if ('edia' in d){ edDia = d.edia || null; if (view !== 'plano' && edDia) location.hash = 'plano'; else render(); if (edDia) setTimeout(() => $('#d-'+edDia)?.scrollIntoView({ block:'start' }), 60); }
+  else if (d.repor) change('perfil', p => { p.edit = { ...p.edit }; delete p.edit[d.repor]; });
+  else if (d.troca){ const de = $('#tr-de').value, para = $('#tr-para').value; if (de !== para) trocar(d.troca, de, para); }
+  else if ('analisa' in d) analisar();
+  else if (d.aplica){ const x = analise?.m?.[d.aplica]; if (x){ x.ok = trocar(x.data, x.tirar, x.por, x.sessoes) || -1; later(); } }
   else if (d.off) change('perfil', p => { p.off = p.off.includes(d.off) ? p.off.filter(x => x !== d.off) : [...p.off, d.off]; });
   else if (d.solve) editLog(d.solve, { solved:true });
   else if (d.drop) dropLog(d.drop);
@@ -551,6 +602,9 @@ app.addEventListener('keydown', e => {
 });
 app.addEventListener('change', e => {
   const t = e.target, d = t.dataset; delete d.dirty;
+  if (t.id === 'tr-de'){ const p = $('#tr-para'); if (p.value === t.value) p.value = [...p.options].find(o => o.value !== t.value).value; return; }
+  if (d.euc){ const [dt,i] = d.euc.split('|'); mudaDia(dt, x => { x[i] = t.value; }); return; }
+  if (d.ete){ const [dt,i] = d.ete.split('|'); mudaDia(dt, x => { x[i] = x[i].split('.')[0]+(t.value ? '.'+t.value : ''); }); return; }
   if (t.id === 'abre'){ if (t.files[0]) openCopy(t.files[0]); return; }
   if (t.classList.contains('code') || d.slide) return;
   if (d.pts){ const c = corr(sid); if (t.value === '') delete c.pts[d.pts]; else c.pts[d.pts] = +t.value; store.set('corr.'+sid, c); const y = scrollY; saveMark(sid); render(); scrollTo(0, y); return; }
