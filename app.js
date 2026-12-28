@@ -14,7 +14,7 @@ const linkRow = l => `<div class="links">${l.map(([n,u]) => `<a href="${esc(u)}"
 // ---------- dados guardados ----------
 const store = { get(k){ try { return JSON.parse(localStorage.getItem('mega.'+k)); } catch { return null; } },
                 set(k,v){ try { localStorage.setItem('mega.'+k, JSON.stringify(v)); } catch {} } };
-const vazio = () => ({ done:{}, ex:{}, rev:{}, sim:{} });
+const vazio = () => ({ done:{}, ex:{}, rev:{}, sim:{}, duv:[] });
 const empty = () => ({ grades:{}, targets:{}, exams:{}, conf:{}, off:[] });
 // ---------- modo claro e escuro ----------
 const dark = matchMedia('(prefers-color-scheme: dark)'), modoSite = () => document.documentElement.dataset.theme || (dark.matches ? 'dark' : 'light');
@@ -384,7 +384,71 @@ function tick(){
 }
 
 // ---------- desenho e eventos ----------
-const V = { hoje:vHoje, estudar:vEstudar, tema:vTema, plano:vPlano, notas:vNotas, calendario:vCal, testes:vTestes, sim:vSim, rever:vRever };
+// ---------- dúvidas ----------
+// Cada dúvida abre uma conversa no projeto do Claude, numa janela ao lado do site, e fica registada aqui.
+// Não há link que escreva a mensagem dentro de um projeto, por isso o texto vai copiado e cola-se no Claude.
+const duvs = () => S.temas.duv ?? [];
+const cola = /Mac|iPhone|iPad/.test(navigator.platform) ? 'Cmd + V' : 'Ctrl + V';
+const projOk = u => { try { const x = new URL(u); return x.protocol === 'https:' && x.hostname === 'claude.ai' ? x.href : ''; } catch { return ''; } };
+const curto = q => { const t = q.replace(/\s+/g, ' ').trim(); return t.length > 60 ? t.slice(0, 57).trimEnd()+'...' : t; };
+const temaDe = d => d.topic ? topic(uc(d.uc), d.topic)?.name ?? '' : '';
+const pedido = d => `Nova dúvida de estudo. Abre uma conversa só para ela, com o título "${uc(d.uc).short}: ${curto(d.q)}".
+
+Cadeira: ${uc(d.uc).name}
+${temaDe(d) ? `Tema: ${temaDe(d)}\n` : ''}Dúvida: ${d.q}
+
+Explica em português de Portugal, passo a passo e com um exemplo curto. No fim, faz-me uma pergunta para ver se percebi. É só para estudar: não mudes nada no site.`;
+const pedidoFinal = () => `Junta as conversas das minhas dúvidas de estudo deste projeto num só documento de revisão, por cadeira e por tema. Para cada dúvida escreve a pergunta, a explicação curta e o erro a evitar. No fim, diz-me que temas devo rever primeiro.
+
+Dúvidas registadas no site:
+${duvs().map(d => `- ${uc(d.uc).short}${temaDe(d) ? ', '+temaDe(d) : ''}: ${curto(d.q)}${d.done ? ' (resolvida)' : ''}${d.nota ? `\n  O que aprendi: ${d.nota.replace(/\s+/g, ' ')}` : ''}`).join('\n')}`;
+function copiar(t){
+  const a = document.createElement('textarea'), f = document.activeElement; a.value = t; a.className = 'vh'; document.body.append(a); a.select();
+  let ok = false; try { ok = document.execCommand('copy'); } catch {} a.remove(); f?.focus?.({ preventScroll:true }); return ok;
+}
+// metade direita do ecrã
+function aoLado(url){
+  const w = Math.floor(screen.availWidth/2), j = innerWidth < 760 ? window.open(url, '_blank') : window.open(url, '_blank', `popup,left=${(screen.availLeft ?? 0)+screen.availWidth-w},top=${screen.availTop ?? 0},width=${w},height=${screen.availHeight}`);
+  if (j) try { j.opener = null; } catch {} return !!j;
+}
+function levar(t){
+  const u = projOk(S.perfil.proj), ok = copiar(t), ab = aoLado(u), o = $('#dvO');
+  o.innerHTML = `<p>${ok ? `Pergunta copiada. No Claude, carrega em ${cola} e depois em Enter.` : 'Copia este texto e cola-o no Claude.'}</p>${ok ? '' : `<textarea readonly rows="6" aria-label="Texto para colar no Claude">${esc(t)}</textarea>`}${ab ? '' : `<p>O navegador bloqueou a janela. <a href="${esc(u)}" target="_blank" rel="noopener">Abrir o Claude</a></p>`}`; o.hidden = false;
+}
+function painelDuv(){
+  const tem = !!projOk(S.perfil.proj); $('#dvP').hidden = tem; $('#dvF').hidden = !tem; $('#dvM').hidden = !tem; $('#dvE').hidden = true;
+  const v = route(), u = v === 'tema' ? cur[0] : curUc, s = $('#dvU');
+  s.innerHTML = UCS.map(c => `<option value="${c.id}" ${c.id === u ? 'selected' : ''}>${esc(c.short)}</option>`).join('');
+  temasDuv(v === 'tema' && cur[1] !== 'rev' ? cur[1] : '');
+}
+const temasDuv = t => { $('#dvT').innerHTML = '<option value="">Sem tema</option>'+uc($('#dvU').value).topics.map(x => `<option value="${x.id}" ${x.id === t ? 'selected' : ''}>${esc(x.name)}</option>`).join(''); };
+const mudaDuv = (id, p) => change('temas', x => { x.duv = (x.duv ?? []).map(d => d.id === id ? { ...d, ...p } : d); });
+function vDuvidas(){
+  const l = duvs(), ab = l.filter(d => !d.done).length;
+  return `<h1>Dúvidas</h1><p class="mut" style="margin-top:8px">${l.length ? `${ab} por resolver, ${l.length-ab} ${l.length-ab === 1 ? 'resolvida' : 'resolvidas'}.` : 'Ainda não tens dúvidas registadas.'}</p>
+<div class="row" style="margin-top:20px"><button class="btn" data-nova>Nova dúvida</button>${l.length ? '<button class="btn quiet" data-final>Pedir resumo final</button>' : ''}</div>
+${P.byDate.map(c => { const m = l.filter(d => d.uc === c.id).sort((a,b) => !!a.done-!!b.done || b.at.localeCompare(a.at)); return m.length ? `<section class="card"><h2>${dot(c.id)}${esc(c.short)}</h2>${m.map(d => `<details class="acord" id="dv-${esc(d.id)}"><summary class="line t"><div><b class="qd">${esc(curto(d.q))}</b><span class="small mut">${esc([temaDe(d), shortD(d.at.slice(0,10))].filter(Boolean).join(', '))}</span></div><span class="small ${d.done ? 'good' : 'mut'}">${d.done ? 'Resolvida' : 'Por resolver'}</span></summary><div class="in">${curto(d.q) === d.q ? '' : `<p class="qd" style="margin-bottom:12px">${esc(d.q)}</p>`}<label for="dn-${esc(d.id)}">O que aprendi</label><textarea id="dn-${esc(d.id)}" rows="2" data-dnota="${esc(d.id)}">${esc(d.nota ?? '')}</textarea><label for="dl-${esc(d.id)}" style="display:block;margin:12px 0 6px">Link da conversa (opcional)</label><input id="dl-${esc(d.id)}" type="url" placeholder="https://claude.ai/..." data-dlink="${esc(d.id)}" value="${esc(d.url ?? '')}"><div class="row" style="margin-top:14px">${projOk(d.url) ? `<button class="btn sm" data-dabre="${esc(d.id)}">Abrir conversa</button>` : ''}<button class="btn quiet sm" data-dfeita="${esc(d.id)}">${d.done ? 'Voltar a abrir' : 'Marcar resolvida'}</button><button class="btn quiet sm" data-dapaga="${esc(d.id)}">Apagar</button></div></div></details>`).join('')}</section>` : ''; }).join('')}`;
+}
+document.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if ('final' in d){ $('#dvO').hidden = true; window.abrePainel('duv'); if (projOk(S.perfil.proj)) levar(pedidoFinal()); }
+  else if (d.dabre) aoLado(projOk(duvs().find(x => x.id === d.dabre)?.url));
+  else if (d.dfeita) mudaDuv(d.dfeita, { done:!duvs().find(x => x.id === d.dfeita)?.done });
+  else if (d.dapaga){ if (b.dataset.certo) change('temas', x => { x.duv = (x.duv ?? []).filter(y => y.id !== d.dapaga); }); else { b.dataset.certo = 1; b.textContent = 'Apagar mesmo?'; } } });
+document.addEventListener('change', e => { const t = e.target, d = t.dataset;
+  if (d.dnota) mudaDuv(d.dnota, { nota:t.value.trim() });
+  else if (d.dlink){ const v = t.value.trim(); if (v && !projOk(v)){ say('O link da conversa tem de começar por https://claude.ai/.'); return; } say(''); mudaDuv(d.dlink, { url:v }); } });
+function ligaDuv(){
+  const err = t => { $('#dvE').textContent = t; $('#dvE').hidden = !t; };
+  $('#dvU').addEventListener('change', () => temasDuv(''));
+  $('#dvP').addEventListener('submit', e => { e.preventDefault(); const u = projOk($('#dvL').value.trim()); if (!u) return err('O endereço tem de começar por https://claude.ai/.'); change('perfil', p => { p.proj = u; }); painelDuv(); $('#dvQ').focus(); });
+  $('#dvM').addEventListener('click', () => { $('#dvL').value = S.perfil.proj ?? ''; change('perfil', p => { delete p.proj; }); painelDuv(); $('#dvO').hidden = true; $('#dvL').focus(); });
+  $('#dvF').addEventListener('submit', e => { e.preventDefault(); const q = $('#dvQ').value.trim(); if (!q) return err('Escreve primeiro a tua dúvida.'); err('');
+    const d = { id:Date.now().toString(36)+Math.random().toString(36).slice(2, 6), uc:$('#dvU').value, topic:$('#dvT').value, q, at:new Date().toISOString(), done:false };
+    levar(pedido(d)); change('temas', x => { x.duv = [...(x.duv ?? []), d]; }); $('#dvQ').value = ''; });
+  $('#dvQ').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) $('#dvF').requestSubmit(); });
+}
+Object.assign(window, { painelDuv, ligaDuv, temProj:() => !!projOk(S.perfil.proj) });
+const V = { hoje:vHoje, estudar:vEstudar, tema:vTema, plano:vPlano, notas:vNotas, calendario:vCal, testes:vTestes, sim:vSim, rever:vRever, duvidas:vDuvidas };
 let view = '', timer = 0, stale = false;
 const typing = () => app.contains(document.activeElement) && document.activeElement.dataset.dirty;
 function route(){

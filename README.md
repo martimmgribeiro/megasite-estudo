@@ -8,7 +8,8 @@ Site para organizar o estudo para os exames de janeiro de cinco cadeiras do 1.º
 - **Simulacros** com tempo contado e nota.
 - **Python na página**, com testes automáticos.
 - **Contagem decrescente** para a próxima prova.
-- **Falar com o Claude** num painel à direita, com a tua chave da API.
+- **Dúvidas**: cada dúvida abre uma conversa no teu projeto do Claude, ao lado do site, e fica registada por cadeira.
+- **Chat rápido** com o Claude num painel à direita, com a tua chave da API.
 - **Atalhos** para o eLearning, o horário e os materiais das aulas.
 - **Notas**: quanto falta tirar em cada prova.
 

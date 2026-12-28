@@ -19,17 +19,21 @@ const textOf = m => typeof m.content === 'string' ? m.content : m.content.filter
 const strip = t => t.replace(/^<pagina>[\s\S]*?<\/pagina>\n/, '');
 const bubble = (r, t) => r === 'user' ? `<div class="msg eu">${esc(strip(t))}</div>` : `<div class="msg">${window.siteTexto(md(t))}</div>`;
 const err = t => { const e = $('#chE'); e.textContent = t || ''; e.hidden = !t; };
+function modoP(m){
+  $('#chD').hidden = m !== 'duv'; $('#chA').hidden = m === 'duv'; document.querySelectorAll('[data-pm]').forEach(b => b.setAttribute('aria-pressed', b.dataset.pm === m));
+  if (m === 'duv'){ $('#chNew').hidden = true; window.painelDuv(); (window.temProj() ? $('#dvQ') : $('#dvL')).focus(); } else { draw(); $(!inside && !key ? '#chKi' : '#chI').focus(); }
+}
 function draw(){
   const need = !inside && !key;
-  $('#chK').hidden = !need; $('#chF').hidden = need; $('#chNew').hidden = !msgs.length; $('#chOut').hidden = inside || !key;
+  $('#chK').hidden = !need; $('#chF').hidden = need; $('#chNew').hidden = !msgs.length || $('#chA').hidden; $('#chOut').hidden = inside || !key;
   $('#chL').innerHTML = need ? '' : msgs.length ? msgs.map(m => bubble(m.role, textOf(m))).join('') : `<div class="vaz"><p>Pergunta o que quiseres sobre a matéria.</p>${['Explica-me este tema de outra forma','Faz-me três perguntas sobre isto','O que devo estudar primeiro hoje?'].map(t => `<button type="button" data-sug>${t}</button>`).join('')}</div>`;
   down();
 }
 const down = () => { const l = $('#chL'); l.scrollTop = l.scrollHeight; };
 function busy(on){ $('#chB').textContent = on ? 'Parar' : 'Enviar'; $('#chL').setAttribute('aria-busy', on); }
-function open(on){
-  document.body.dataset.chat = on ? 'on' : 'off'; $('#chat').inert = !on; document.querySelectorAll('[data-chat-open]').forEach(b => b.setAttribute('aria-expanded', on));
-  mem(sessionStorage, 'chatopen', on); if (on){ draw(); $(!inside && !key ? '#chKi' : '#chI').focus(); }
+function mostra(on){
+  document.body.dataset.chat = on ? 'on' : 'off'; $('#chat').inert = !on; document.querySelectorAll('[data-chat-open]').forEach(b => b.setAttribute('aria-expanded', !!on));
+  mem(sessionStorage, 'chatopen', !!on); if (on) modoP(typeof on === 'string' ? on : mem(sessionStorage, 'chatopen0') ?? 'duv');
 }
 const save = () => { mem(sessionStorage, 'chat', msgs); mem(sessionStorage, 'chatctx', lastCtx); };
 function clear(){ ctl?.abort(); msgs = []; lastCtx = ''; save(); err(''); draw(); }
@@ -84,8 +88,8 @@ async function send(t){
 }
 const size = () => { const i = $('#chI'); i.style.height = 'auto'; i.style.height = Math.min(180, i.scrollHeight+2)+'px'; };
 document.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
-  if ('chatOpen' in b.dataset) open(document.body.dataset.chat !== 'on'); else if ('sug' in b.dataset) send(b.textContent); });
-$('#chX').onclick = () => { open(false); $('[data-chat-open]').focus(); };
+  if ('chatOpen' in b.dataset) mostra(document.body.dataset.chat !== 'on'); else if (b.dataset.pm){ mem(sessionStorage, 'chatopen0', b.dataset.pm); modoP(b.dataset.pm); } else if ('nova' in b.dataset){ $('#dvO').hidden = true; mostra('duv'); } else if ('sug' in b.dataset) send(b.textContent); });
+$('#chX').onclick = () => { mostra(false); $('[data-chat-open]').focus(); };
 $('#chNew').onclick = () => { clear(); $('#chI').focus(); };
 $('#chOut').onclick = () => { key = ''; client = null; mem(localStorage, 'api', null); clear(); $('#chKi').focus(); };
 $('#chK').addEventListener('submit', e => { e.preventDefault(); const v = $('#chKi').value.trim(); if (!/^sk-ant-/.test(v)){ err('Uma chave da API começa por sk-ant-.'); return; }
@@ -94,5 +98,5 @@ $('#chF').addEventListener('submit', e => { e.preventDefault(); if (ctl){ ctl.ab
 $('#chI').addEventListener('input', size);
 $('#chI').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); if (!ctl) send(e.target.value); } });
 $('#chat').addEventListener('keydown', e => { if (e.key === 'Escape') $('#chX').click(); });
-$('#chat').inert = true; if (mem(sessionStorage, 'chatopen') && innerWidth > 1100 && document.body.dataset.porta === 'aberta') open(true);
+window.abrePainel = mostra; window.ligaDuv(); $('#chat').inert = true; if (mem(sessionStorage, 'chatopen') && innerWidth > 1100 && document.body.dataset.porta === 'aberta') mostra(true);
 }
