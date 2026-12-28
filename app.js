@@ -142,7 +142,8 @@ function vHoje(){
   const list = d ? blocks(d).map(b => { const on = b.s.filter(x => !x.missed); if (on.length) b = { ...b, s:on }; const k = b.s.filter(x => x.log).length, go = b.s.find(x => !x.log && !x.missed), all = k === b.s.length; return `<li><div class="line ${go ? '' : 'over'}"><span class="mut">${SLOTS[b.s[0].i][0]}</span><div class="c"><b>${dot(b.uc)}${esc(uc(b.uc).short)}</b><span class="small mut">${esc(names(b))}</span><span class="small mut">${k ? k+' de ' : ''}${secs(b.s.length)}, até às ${SLOTS[b.s.at(-1).i][1]}</span></div>${go ? `<button class="btn quiet sm" data-start="${d.date}|${go.i}" aria-label="Começar ${esc(uc(b.uc).short)}">Começar</button>` : all ? '<span class="good">Feito</span>' : '<span class="mut small">Passou</span>'}</div></li>`; }).join('') : '';
   const ex = (d?.exams ?? []).map(id => `<li><div class="line"><span class="acc">${esc(uc(id).exam.time ?? '')}</span><b>Prova de ${esc(uc(id).short)}</b></div></li>`).join('');
   const rv = due().length, sess = P.days.find(x => x.date === today())?.items.filter(x => x) ?? [], fz = sess.filter(x => x.log).length, wkM = S.log.filter(l => { const k = diff(l.date, today()); return k >= 0 && k < 7; }).reduce((a,l) => a+l.min, 0), nx7 = P.days.filter(x => x.date >= today()).slice(0, 7), exN = Object.keys(S.temas.ex ?? {}).filter(exOf).length;
-  return `<div class="dash"><div class="next" style="${hue ? cv(hue) : ''}">${top}</div>
+  const px = P.byDate.find(c => new Date(c.exam.date+'T'+(c.exam.time || '09:00')) > new Date());
+  return `${px ? `<section class="conta" style="${cv(px.id)}" data-cd="${px.exam.date}T${esc(px.exam.time || '09:00')}" aria-label="Tempo até à prova de ${esc(px.short)}"><div><p>Falta para a prova de</p><h2>${esc(px.short)}</h2><p>${longD(px.exam.date)}${px.exam.time ? ', '+esc(px.exam.time) : ''}</p></div><div class="cdn" role="timer">${['dias','horas','min','seg'].map(x => `<span><b></b>${x}</span>`).join('')}</div></section>` : ''}<div class="dash"><div class="next" style="${hue ? cv(hue) : ''}">${top}</div>
 <div class="card side"><h2>${isT || !sess.length ? 'Hoje' : 'Feito hoje'}</h2>${ring(fz, sess.length, 'sessões feitas hoje', '--c:var(--acc)')}<dl><div><dt>Últimos 7 dias</dt><dd>${hours(wkM)}</dd></div><div><dt>Exercícios feitos</dt><dd>${exN}</dd></div></dl></div></div>
 ${rv ? `<a class="card go" href="#rever"><b>${rv === 1 ? '1 exercício' : rv+' exercícios'} para rever</b><span class="acc">Rever</span></a>` : ''}
 <section><h2>Provas</h2><div class="provas">${P.byDate.filter(c => c.exam.date >= today()).map(c => { const k = diff(today(), c.exam.date), s = P.st[c.id]; return `<a class="prova" style="${cv(c.id)}" href="#e-${c.id}"><b>${esc(c.short)}</b><strong>${k === 0 ? 'Hoje' : k}</strong><span>${k === 0 ? '' : k === 1 ? 'dia' : 'dias'}</span><span class="small">${wk(c.exam.date)}, ${shortD(c.exam.date)}${c.exam.time ? ', '+esc(c.exam.time) : ''}</span><span class="small">${s.goal == null ? '' : 'Precisas de '+num(s.goal)}</span></a>`; }).join('')}</div></section>
@@ -157,11 +158,12 @@ function vEstudar(){
   const mx = Math.max(...(uc(curUc).topics.map(t => t.w)), 1), c = uc(UCS.some(c => c.id === curUc) ? curUc : 'alga'), W = c.topics.reduce((a,t) => a+t.w, 0), open = S.log.filter(l => l.uc === c.id && l.note && !l.solved);
   return `<h1>${esc(c.name)}</h1><div class="tabs">${UCS.map(u => `<a href="#e-${u.id}" ${u.id === c.id ? 'aria-current="page"' : ''}>${dot(u.id)}${esc(u.short)}</a>`).join('')}</div>
 <div class="card prog" style="${cv(c.id)}">${ring(c.topics.filter(t => S.temas.done[c.id+'.'+t.id]).length, c.topics.length, 'temas dominados')}<div><b>Temas dominados</b><span class="mut small">${exDone} de ${exAll} exercícios feitos</span><div class="track"><div style="width:${exAll ? exDone/exAll*100 : 0}%"></div></div></div><div><b>${shortD(c.exam.date)}${c.exam.time ? ', '+esc(c.exam.time) : ''}</b><span class="mut small">${diff(today(), c.exam.date) >= 0 ? `Faltam ${diff(today(), c.exam.date)} dias` : 'Já passou'}</span></div></div>
-<ul class="list card" style="${cv(c.id)}">${c.topics.map(t => `<li><a class="line t" href="${at(c.id, t.id)}"><div><b>${esc(t.name)}</b><span class="small mut">${doneEx(c.id, t.id)} de ${exs(c.id, t.id).length} exercícios</span><div class="track w"><div style="width:${t.w/mx*100}%"></div></div></div><span class="small ${S.temas.done[c.id+'.'+t.id] ? 'good' : 'mut'}">${S.temas.done[c.id+'.'+t.id] ? 'Dominado' : Math.round(t.w/W*100)+'%'}</span></a></li>`).join('')}<li><a class="line t" href="${at(c.id, '_rev')}"><div><b>Revisão geral</b><span class="small mut">Exercícios misturados e provas anteriores</span></div></a></li></ul>
+<section class="card ppt"><h2>PowerPoints das aulas</h2><div class="row">${[...c.ppt, ['Horário', HORARIO]].map(([n,u]) => `<a class="btn quiet sm" href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join('')}</div></section>
+<section><h2>Temas</h2></section><ul class="list card" style="${cv(c.id)}">${c.topics.map(t => `<li><a class="line t" href="${at(c.id, t.id)}"><div><b>${esc(t.name)}</b><span class="small mut">${doneEx(c.id, t.id)} de ${exs(c.id, t.id).length} exercícios</span><div class="track w"><div style="width:${t.w/mx*100}%"></div></div></div><span class="small ${S.temas.done[c.id+'.'+t.id] ? 'good' : 'mut'}">${S.temas.done[c.id+'.'+t.id] ? 'Dominado' : Math.round(t.w/W*100)+'%'}</span></a></li>`).join('')}<li><a class="line t" href="${at(c.id, '_rev')}"><div><b>Revisão geral</b><span class="small mut">Exercícios misturados e provas anteriores</span></div></a></li></ul>
 <p class="small mut" style="margin-top:12px">A barra e a percentagem mostram o peso previsto na prova. ${esc(c.weightSrc)}</p>
 ${open.length ? `<section><h2>As tuas dúvidas</h2><ul class="list">${open.map(l => `<li><div class="line t"><div><span style="overflow-wrap:anywhere">${esc(l.note)}</span><span class="small mut">${esc(topic(c, l.topic).name)}</span></div><button class="btn quiet sm" data-solve="${esc(l.id)}">Resolvida</button></div></li>`).join('')}</ul></section>` : ''}
 <section><h2>Sobre a prova</h2><p>${esc(c.format)}</p><p style="margin-top:10px">${esc(c.foco)}</p></section>
-<section><h2>Material do eLearning</h2>${linkRow(c.links)}</section>`;
+<section><h2>Outros materiais</h2>${linkRow(c.links)}</section>`;
 }
 const LV = ['', 'Fácil', 'Médio', 'Difícil'];
 let bank = {};
@@ -362,6 +364,8 @@ const act = {
   sound(){ sound = !sound; store.set('sound', sound); wakeAudio(); drawBar(); }
 };
 let minute = '';
+function contagem(){ const e = app.querySelector('[data-cd]'); if (!e) return; const s = Math.max(0, Math.floor((new Date(e.dataset.cd)-Date.now())/1000)); if (!s && view === 'hoje'){ later(); return; }
+  const v = [Math.floor(s/86400), pad(Math.floor(s/3600)%24), pad(Math.floor(s/60)%60), pad(s%60)]; e.querySelectorAll('b').forEach((b,i) => { if (b.textContent !== String(v[i])) b.textContent = v[i]; }); }
 function tick(){
   if (run){
     const ms = leftMs();
@@ -374,7 +378,8 @@ function tick(){
     document.querySelectorAll('[data-clock]').forEach(e => { if (e.textContent !== txt) e.textContent = txt; });
     document.title = txt+' '+(run.phase === 'break' ? 'Pausa' : run.phase === 'test' ? 'Simulacro' : uc(run.uc).short);
     const i = $('#bar i'); if (i) i.style.width = (100-leftMs()/run.len*100)+'%';
-  } else document.title = run ? 'Sessão feita' : 'Megasite de estudo';
+  } else document.title = run ? 'Sessão feita' : 'Época de exames';
+  contagem();
   const k = today()+nowM(); if (k !== minute){ if (minute && view === 'hoje') later(); minute = k; }
 }
 
@@ -396,7 +401,7 @@ function render(){
   openD.forEach(([i,o]) => { const d = document.getElementById(i); if (d) d.open = o; });
   if (had) document.getElementById(had)?.focus({ preventScroll:true });
   const nav = { tema:'estudar', sim:'testes', rever:'hoje' }[view] ?? view;
-  app.dataset.view = view; document.querySelectorAll('aside nav a').forEach(a => a.getAttribute('href') === '#'+nav ? a.setAttribute('aria-current','page') : a.removeAttribute('aria-current'));
+  app.dataset.view = view; document.querySelectorAll('.lado nav a').forEach(a => a.getAttribute('href') === '#'+nav ? a.setAttribute('aria-current','page') : a.removeAttribute('aria-current'));
   tick();
 }
 // A página de um tema não se redesenha a meio do estudo: só se acertam as marcas
@@ -444,7 +449,7 @@ document.addEventListener('click', e => {
   if (b.id === 'modo'){ modo = (modo ?? modoSite()) === 'dark' ? 'light' : 'dark'; store.set('modo', modo); pintaModo(); change('perfil', p => { p.modo = modo; }); }
   else if (box) exAct(box, d);
   else if (q && (d.ans != null || 'run' in d)) simAct(q, d);
-  else if (d.dia){ diaCal = d.dia; render(); $(`[data-dia="${diaCal}"]`)?.focus({ preventScroll:true }); if (innerWidth <= 1440) $('.dia').scrollIntoView({ block:'nearest', behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
+  else if (d.dia){ diaCal = d.dia; render(); $(`[data-dia="${diaCal}"]`)?.focus({ preventScroll:true }); if ($('.col').clientWidth <= 1212) $('.dia').scrollIntoView({ block:'nearest', behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
   else if (d.mes){ if (d.mes === 'hoje'){ mes = null; diaCal = today(); } else mes = d.mes; render(); }
   else if ('so' in d){ soUc = d.so || null; render(); }
   else if ('copia' in d) saveCopy();
@@ -497,6 +502,13 @@ app.addEventListener('change', e => {
 const tipE = $('#tip');
 addEventListener('pointermove', e => { const t = e.target.closest?.('[data-tip]'); if (!t){ tipE.hidden = true; return; } if (tipE.dataset.t !== t.dataset.tip){ tipE.dataset.t = t.dataset.tip; tipE.textContent = t.dataset.tip; } tipE.hidden = false; const w = tipE.offsetWidth, h = tipE.offsetHeight; tipE.style.left = Math.max(8, Math.min(innerWidth-w-8, e.clientX+14))+'px'; tipE.style.top = (e.clientY-h-12 < 8 ? e.clientY+16 : e.clientY-h-12)+'px'; });
 addEventListener('scroll', () => { tipE.hidden = true; }, { passive:true });
+// o que o painel do Claude sabe da página aberta
+window.siteTexto = texto;
+window.siteContexto = () => { const l = [`Hoje é ${longD(today())}.`, 'Provas: '+P.byDate.map(c => { const s = P.st[c.id]; return `${c.name} a ${shortD(c.exam.date)}${c.exam.time ? ' às '+c.exam.time : ''}${s.goal == null ? '' : ` (precisa de ${num(s.goal)} para acabar com ${target(c)})`}`; }).join('; ')+'.'];
+  const n = next(); if (n) l.push(`Próxima sessão do plano: ${uc(n.uc).name}, ${topic(uc(n.uc), n.topic).name}.`);
+  if (view === 'estudar') l.push('Está a ver a cadeira '+uc(curUc).name+'.'); if (view === 'sim' && run?.phase === 'test') l.push('Está a fazer um simulacro com o tempo a contar. Não dês as respostas, só pistas.');
+  if (view === 'tema'){ const c = uc(cur[0]), t = topic(c, cur[1] === 'rev' ? '_rev' : cur[1]); l.push(`Está a ver o tema "${t.name}" de ${c.name}.`); const r = RESUMOS[cur[0]]?.[cur[1]]; if (r) l.push('Resumo do tema:\n'+r.trim()); if (tab === 'ex') l.push('Exercícios na página:\n'+exs(cur[0], cur[1]).map((e,i) => `${i+1}. ${e.q}`).join('\n')); }
+  return l.join('\n'); };
 window.claude?.hot?.snapshot?.(() => ({ run }));
 dark.addEventListener('change', pintaModo); new MutationObserver(pintaModo).observe(document.documentElement, { attributes:true, attributeFilter:['data-theme'] });
 pintaModo(); render(); $('#sair').hidden = !!window.claude; porta(!window.claude && !store.get('entrou')); drawBar(); setInterval(tick, 250); connect();

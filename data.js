@@ -3,6 +3,7 @@
 const EL = 'https://elearning.ua.pt/', M = 'https://claude.ai/code/artifact/85899501-9407-4562-a5be-b2fdaa92bbfb';
 const START = '2026-12-28';
 const el = p => EL+p;
+const HORARIO = 'https://paco2.ua.pt/';
 const PRAZOS = [{ date:'2027-01-12', uc:'fp', short:'Inscrição', name:'Fecha a inscrição no exame de FP' }];
 const UCS = [
 { id:'ac', name:'Arquitetura de Computadores', short:'AC', ects:6, conf:'fraca',
@@ -14,6 +15,7 @@ const UCS = [
   minima(g){ return [{ name:'TP', value:this.tp(g), min:7 },{ name:'P', value:this.pr(g), min:7 }]; },
   rule:'60% componente TP (média dos dois testes) e 40% componente prática (10% contínua, 40% teste 1, 50% teste 2).',
   minText:'9,5 no final e pelo menos 7,0 em cada componente, TP e prática.',
+  ppt:[['Aulas TP',el('course/section.php?id=24486')],['Aulas práticas',el('course/section.php?id=24489')]],
   foco:'Vale mais a pena treinar a tabela dos sinais do single-cycle e as funções com strings. Em conjunto são quase metade da prova.',
   format:'No teste-modelo, a parte TP dura 1h15 e a parte prática 55 minutos.',
   weightSrc:'Pesos calculados a partir dos testes-modelo TP2 e P2, contando 60% para a TP e 40% para a prática. O do desempenho é uma estimativa minha.',
@@ -35,6 +37,7 @@ const UCS = [
   final:g => .5*g.t1+.5*g.t2,
   rule:'50% Teste 1 e 50% Teste 2.',
   minText:'9,5 no final. Não há nota mínima por teste, mas faltar ao Teste 2 conta como faltou.',
+  ppt:[['Slides das aulas',el('mod/folder/view.php?id=27027')]],
   foco:'Treina primeiro cónicas, projeção e valores próprios. Não deixes de fora a regra de Cramer nem as demonstrações curtas.',
   format:'O de 2025/26 durou 1h45. Sem consulta nem calculadora; o formulário das quádricas é dado. A partir de 18 há defesa de nota, senão fica 17.',
   weightSrc:'Pesos do Teste 2 de 2025/26. Os das distâncias e das demonstrações são uma estimativa minha.',
@@ -61,6 +64,7 @@ const UCS = [
   minima(g){ return [{ name:'TP', value:this.tp(g), min:6.5 },{ name:'P', value:this.pr(g), min:6.5 }]; },
   rule:'30% testes TP e 70% componente prática. Na prática, se o exame for melhor do que a média com o intercalar e o projeto, conta só o exame.',
   minText:'9,5 no final e pelo menos 6,5 em cada componente, TP e prática.',
+  ppt:[['Material das aulas',el('mod/url/view.php?id=199656')],['Aulas no eLearning',el('course/section.php?id=37926')]],
   foco:'Treina a escrever código até correr. Dicionários, ficheiros e ordenação aparecem juntos nos problemas maiores.',
   format:'É no computador e sai a matéria toda. A sala sai na pauta. A inscrição fecha a 12 de janeiro, por isso confirma-a no eLearning. Acima de 16 pode haver prova complementar.',
   weightSrc:'Não há exame com cotações publicadas. Os pesos são uma estimativa minha a partir do programa.',
@@ -84,6 +88,7 @@ const UCS = [
   final:g => .5*g.t1+.5*g.t2,
   rule:'50% Teste 1 e 50% Teste 2.',
   minText:'9,5 no final. Não há nota mínima por teste.',
+  ppt:[['Slides das aulas',el('mod/folder/view.php?id=365388')],['Cadernos',el('mod/folder/view.php?id=365391')]],
   foco:'Mais de metade da prova são equações diferenciais. Aprende a dizer o tipo da equação antes de fazer contas, e deixa em branco a escolha múltipla quando não excluis nenhuma opção.',
   format:'O de 2025/26 durou 2 horas. Na escolha múltipla, cada errada desconta 3 pontos numa pergunta de 10 (em 200). O formulário é dado. Acima de 18 pode haver prova extra.',
   weightSrc:'Pesos do Teste 2 de 2025/26.',
@@ -104,6 +109,7 @@ const UCS = [
   minima:g => [{ name:'TP', value:g.ntp, min:8 },{ name:'P', value:(g.p1+g.p2)/2, min:8 }],
   rule:'50% exame teórico-prático, 25% Projeto 1 e 25% Projeto 2.',
   minText:'9,5 no final, pelo menos 8,0 no exame e pelo menos 8,0 na média dos projetos.',
+  ppt:[['Aulas no eLearning',el('course/view.php?id=13185')]],
   foco:'São muitos temas pequenos. Faz a escolha múltipla de todos antes de aprofundar algum.',
   format:'Exame individual escrito no Moodle, com todos os temas. Não encontrei nenhum exame anterior.',
   weightSrc:'Sem exame anterior, os pesos são uma estimativa minha a partir do programa.',

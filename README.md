@@ -1,4 +1,4 @@
-# Megasite de estudo
+# Época de exames
 
 Site para organizar o estudo para os exames de janeiro de cinco cadeiras do 1.º ano de Engenharia Informática: AC, ALGA, FP, Cálculo e IEI.
 
@@ -7,9 +7,12 @@ Site para organizar o estudo para os exames de janeiro de cinco cadeiras do 1.º
 - **Resumos e exercícios** de todos os temas, com dicas e resolução.
 - **Simulacros** com tempo contado e nota.
 - **Python na página**, com testes automáticos.
+- **Contagem decrescente** para a próxima prova.
+- **Falar com o Claude** num painel à direita, com a tua chave da API.
+- **Atalhos** para o eLearning, o horário e os materiais das aulas.
 - **Notas**: quanto falta tirar em cada prova.
 
-Não precisa de instalação nem de servidor próprio. As notas e o progresso ficam só no navegador de quem usa o site e nunca são enviados. Em Notas dá para guardar uma cópia e abri-la noutro dispositivo. O site abre com uma password, que também decifra as notas do autor em `notas.json`.
+Não precisa de instalação nem de servidor próprio. As notas e o progresso ficam só no navegador de quem usa o site. A exceção é a conversa com o Claude: cada pergunta vai para a API da Anthropic com a página aberta, as datas das provas e a nota que falta em cada uma. A chave da API fica só no navegador e não entra na cópia dos dados. Em Notas dá para guardar uma cópia e abri-la noutro dispositivo. O site abre com uma password, que também decifra as notas do autor em `notas.json`.
 
 Para correr no computador: `python3 -m http.server` nesta pasta e abrir `http://localhost:8000`.
 
@@ -17,4 +20,4 @@ Os pesos, os simulacros e os resumos são material de estudo, não são material
 
 ## Bibliotecas
 
-[KaTeX](https://github.com/KaTeX/KaTeX) (MIT) em `katex/` e [Pyodide](https://github.com/pyodide/pyodide) (MPL 2.0) em `py/`.
+[KaTeX](https://github.com/KaTeX/KaTeX) (MIT) em `katex/`, [Anthropic SDK](https://github.com/anthropics/anthropic-sdk-typescript) (MIT) em `anthropic.js` e [Pyodide](https://github.com/pyodide/pyodide) (MPL 2.0) em `py/`.
