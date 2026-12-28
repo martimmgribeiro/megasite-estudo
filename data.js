@@ -3,6 +3,7 @@
 const EL = 'https://elearning.ua.pt/', M = 'https://claude.ai/code/artifact/85899501-9407-4562-a5be-b2fdaa92bbfb';
 const START = '2026-12-28';
 const el = p => EL+p;
+const PRAZOS = [{ date:'2027-01-12', uc:'fp', short:'Inscrição', name:'Fecha a inscrição no exame de FP' }];
 const UCS = [
 { id:'ac', name:'Arquitetura de Computadores', short:'AC', ects:6, conf:'fraca',
   exam:{ name:'Teste 2 (TP e prática)', date:'2027-01-20', time:'10:00', ok:true, dur:150 },
