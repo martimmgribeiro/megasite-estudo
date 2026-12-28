@@ -140,9 +140,7 @@ body[data-chat=on] #chat{position:sticky;top:0;height:100vh;height:100dvh;displa
 @media(max-width:760px){.atalhos{margin:0 0 0 auto;display:flex;gap:0}.atalhos>*{width:44px;padding:0;justify-content:center}.atalhos button{margin:0 4px 0 0}.atalhos span{display:none}.tools{margin:0!important;gap:0}.lado{gap:0!important}.conta{padding:14px 18px}body[data-chat=on] #chat{width:100vw;border:0}}
 #chF .btn{flex:none}
 /* dúvidas */
-.chh .tabs{margin:0 auto 0 0;gap:2px;flex-wrap:nowrap}.chh .tabs [aria-pressed=true]{background:var(--soft);color:var(--ink)}
-#chA{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px}#chD{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:16px;padding:4px}#dvF,#dvP{display:grid;gap:14px}#dvF label,#dvP label{display:block;margin-bottom:6px}#dvF textarea{margin:0;resize:vertical}#dvF .btn,#dvP .btn{justify-content:center}.dv2{display:grid;grid-template-columns:104px minmax(0,1fr);gap:10px}
-#dvO{background:var(--soft);border-radius:12px;padding:12px 14px;font-size:15px}.dvf{margin-top:auto;display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:600}.dvf a{padding:12px 0}.dvf button{font:inherit;color:var(--mut);background:none;border:0;min-height:44px;cursor:pointer}.qd{overflow-wrap:anywhere}
+.qd{overflow-wrap:anywhere}.fez{list-style:none;margin:0;padding:10px 14px;background:var(--soft);border-radius:12px;font-size:14.5px;font-weight:600;display:grid;gap:4px}#chG:disabled{color:var(--ok);cursor:default}#chL .btn{align-self:flex-start}#chFora{margin:auto 0}
 @media(max-width:760px){.atalhos .so-pc{display:none}}
 .hd{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}.hd h2{margin:0!important}
 .troca{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--soft);border-radius:12px;padding:12px;margin-bottom:12px}.troca select{width:auto}.slot.ed{grid-template-columns:48px 112px minmax(0,1fr);align-items:center}

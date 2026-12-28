@@ -173,7 +173,7 @@ const editor = (e, code) => `<div class="py"><textarea class="code" rows="10" sp
 const RATE = [['ok','Saiu sozinho'],['help','Com ajuda'],['no','Não saiu']];
 function exCard(e, k, free){
   bank[k] = { ...e, h:0, bad:0 }; const ok = !free && S.temas.ex?.[k], v = !free && S.temas.rev?.[k];
-  return `<div class="ex" data-ex="${k}"><p class="small mut">${free ? 'Gerado ao acaso' : LV[e.n]}${e.from ? ', '+esc(e.from) : ''}<span class="good" data-okmark ${ok ? '' : 'hidden'}> Feito</span><span data-revmark>${v ? ` Volta ${quando(v)}` : ''}</span></p>${texto(e.q)}${e.o ? choices(e, 'opt', order(e.o)) : `<div class="row">${e.a ? `<input class="ans" id="a-${k.replace(/\W/g, '-')}" aria-label="A tua resposta" placeholder="Resposta" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn sm" data-check>Corrigir</button>` : ''}${e.t ? '<button class="btn sm" data-code>Escrever código</button>' : ''}${e.d?.length ? '<button class="btn quiet sm" data-hint>Dica</button>' : ''}<button class="btn quiet sm" data-sol>Ver resolução</button>${free ? '<button class="btn quiet sm" data-again>Outro</button>' : ''}</div>`}<div class="out" aria-live="polite"></div></div>`;
+  return `<div class="ex" data-ex="${k}"><p class="small mut">${free ? 'Gerado ao acaso' : LV[e.n]}${e.from ? ', '+esc(e.from) : ''}<span class="good" data-okmark ${ok ? '' : 'hidden'}> Feito</span><span data-revmark>${v ? ` Volta ${quando(v)}` : ''}</span></p>${texto(e.q)}${e.o ? choices(e, 'opt', order(e.o)) : `<div class="row">${e.a ? `<input class="ans" id="a-${k.replace(/\W/g, '-')}" aria-label="A tua resposta" placeholder="Resposta" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn sm" data-check>Corrigir</button>` : ''}${e.t ? '<button class="btn sm" data-code>Escrever código</button>' : ''}${e.d?.length ? '<button class="btn quiet sm" data-hint>Dica</button>' : ''}<button class="btn quiet sm" data-sol>Ver resolução</button>${free || window.claude ? '' : `<button class="btn quiet sm" data-ajuda="${k}">Pedir ajuda ao Gemini</button>`}${free ? '<button class="btn quiet sm" data-again>Outro</button>' : ''}</div>`}<div class="out" aria-live="polite"></div></div>`;
 }
 // ---------- rever ----------
 const quando = d => { const n = diff(today(), d); return n <= 0 ? 'hoje' : n === 1 ? 'amanhã' : 'em '+n+' dias'; };
@@ -251,24 +251,24 @@ function trocar(date, de, para, n = 9){
 const contas = d => { const n = {}; d.items.forEach(x => { if (x && !x.missed) n[x.uc] = (n[x.uc] ?? 0)+1; }); return Object.entries(n).map(([u,k]) => `${u} ${k}`).join(', ') || 'nada'; };
 const dadosPlano = () => `Hoje é ${today()} (${longD(today())}), ${pad(Math.floor(nowM()/60))}:${pad(nowM()%60)}. Cada sessão tem 30 minutos.
 Cadeiras (código: situação):
-${P.byDate.map(c => { const s = P.st[c.id], falta = c.topics.filter(t => !S.temas.done[c.id+'.'+t.id]), W = c.topics.reduce((a,t) => a+t.w, 0), m = S.log.filter(l => l.uc === c.id).reduce((a,l) => a+l.min, 0); return `- ${c.id}: ${c.name}, prova a ${c.exam.date}${c.exam.time ? ' às '+c.exam.time : ''}. ${s.goal == null ? 'O objetivo já não depende desta prova ou não é possível' : 'Precisa de '+num(s.goal)+' para o objetivo de '+target(c)}. Matéria ${conf(c)}. Já estudou ${hours(m)}. Previsto no total: ${hours(P.n[c.id] ?? 0)}. Temas por dominar: ${falta.map(t => `${t.name} (${Math.round(t.w/W*100)}%)`).join('; ') || 'nenhum'}.`; }).join('\n')}
+${P.byDate.map(c => { const s = P.st[c.id], falta = c.topics.filter(t => !S.temas.done[c.id+'.'+t.id]), W = c.topics.reduce((a,t) => a+t.w, 0), m = S.log.filter(l => l.uc === c.id).reduce((a,l) => a+l.min, 0); return `- ${c.id}: ${c.name}, prova a ${c.exam.date}${c.exam.time ? ' às '+c.exam.time : ''}. ${s.goal == null ? 'O objetivo já não depende desta prova ou não é possível' : 'Precisa de '+num(s.goal)+' para o objetivo de '+target(c)}. Matéria ${conf(c)}. Já estudou ${hours(m)}. Previsto no total: ${hours(P.n[c.id] ?? 0)}. Temas por dominar, com o peso na prova: ${falta.map(t => `${t.id} = ${t.name} (${Math.round(t.w/W*100)}%)`).join('; ') || 'nenhum'}.`; }).join('\n')}
 Plano, sessões por dia:
 ${P.days.filter(d => d.date >= today()).map(d => { const f = d.items.filter(x => x?.missed).map(x => x.uc); return `- ${d.date} (${wk(d.date)}): ${d.off ? 'folga' : contas(d)}${d.exams.length ? '. Dia de prova: '+d.exams.join(', ') : ''}${f.length ? '. Ficou por fazer: '+f.join(', ') : ''}${d.edited ? '. Editado à mão' : ''}`; }).join('\n')}`;
 async function analisar(){
-  if (!window.podePerguntar()){ window.abrePainel('duv'); if (projOk(S.perfil.proj)) levar(`Analisa o meu plano de estudo numa conversa só para isto, com o título "Analisar o plano de estudo". Diz-me o que devo alterar, com o dia, a cadeira a tirar, a cadeira a pôr e o motivo. No máximo cinco mudanças, da mais importante para a menos. Se o plano estiver bem, diz só isso. Não mudes nada no site.\n\n${dadosPlano()}`); return; }
+  if (!window.gemini.pronto()){ window.gemini.abre(); return; }
   const eu = analise = { espera:true }; render();
   try {
-    const t = await window.pergunta(`Analisa este plano de estudo e diz o que deve mudar para cumprir os objetivos. Tem em conta as datas das provas, a nota que falta, a matéria mais fraca, o que ficou por fazer e as vésperas de prova. Propõe no máximo cinco trocas, só as que fazem mesmo diferença. Se o plano estiver bem, devolve a lista vazia.\n\n${dadosPlano()}\n\nResponde só com JSON, sem mais texto, neste formato: {"resumo":"duas ou três frases dirigidas à pessoa","mudancas":[{"data":"AAAA-MM-DD","tirar":"código","por":"código","sessoes":2,"motivo":"uma frase"}]}. Em "tirar" usa uma cadeira que esteja nesse dia. Em "por" usa uma cadeira cuja prova seja depois desse dia.`);
-    const j = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}')+1)), ids = UCS.map(c => c.id);
+    const j = await window.gemini.json(`Analisa este plano de estudo e diz o que deve mudar para cumprir os objetivos. Tem em conta as datas das provas, a nota que falta, a matéria mais fraca, o que ficou por fazer e as vésperas de prova. Propõe no máximo cinco trocas, só as que fazem mesmo diferença. Se o plano estiver bem, devolve a lista vazia. Responde só com JSON, sem mais texto, neste formato: {"resumo":"duas ou três frases dirigidas à pessoa","mudancas":[{"data":"AAAA-MM-DD","tirar":"código","por":"código","sessoes":2,"motivo":"uma frase"}]}. Em "tirar" usa uma cadeira que esteja nesse dia. Em "por" usa uma cadeira cuja prova seja depois desse dia.`);
+    const ids = UCS.map(c => c.id);
     const m = (Array.isArray(j.mudancas) ? j.mudancas : []).filter(x => x && ids.includes(x.tirar) && ids.includes(x.por) && x.tirar !== x.por && x.sessoes >= 1 && uc(x.por).exam.date > x.data && P.days.some(d => d.date === x.data && abertas(d).some(i => d.items[i]?.uc === x.tirar))).slice(0, 5);
     if (analise === eu) analise = { resumo:String(j.resumo ?? ''), m:m.map(x => ({ ...x, sessoes:Math.min(9, Math.floor(x.sessoes)), motivo:String(x.motivo ?? '') })) };
-  } catch (e) { if (analise === eu) analise = { erro:e instanceof SyntaxError ? 'Não percebi a resposta do Claude. Tenta outra vez.' : window.porque(e) }; }
+  } catch (e) { if (analise === eu) analise = { erro:e instanceof SyntaxError ? 'Não percebi a resposta do Gemini. Tenta outra vez.' : window.gemini.porque(e) }; }
   if (view === 'plano') later();
 }
 function vAnalise(){
   const a = analise, b = t => `<button class="btn ${a ? 'quiet sm' : ''}" data-analisa>${t}</button>`;
   if (!a) return `<div class="row" style="margin-top:18px">${b('Analisar o meu plano')}</div>`;
-  if (a.espera) return '<section class="card" role="status"><p class="mut">O Claude está a analisar o teu plano. Pode demorar um minuto.</p></section>';
+  if (a.espera) return '<section class="card" role="status"><p class="mut">O Gemini está a analisar o teu plano. Pode demorar um minuto.</p></section>';
   return `<section class="card"><div class="hd"><h2>O que deves mudar</h2>${b('Analisar outra vez')}</div>${a.erro ? `<p class="bad">${esc(a.erro)}</p>` : `<p>${esc(a.resumo)}</p>${a.m.length ? `<ul class="list" style="margin-top:14px">${a.m.map((x,i) => `<li><div class="line t"><div><b>${rel(x.data)}, ${shortD(x.data)}: ${secs(x.sessoes)} de ${esc(uc(x.tirar).short)} para ${esc(uc(x.por).short)}</b><span class="small mut">${esc(x.motivo)}</span></div>${x.ok ? `<span class="small ${x.ok > 0 ? 'good' : 'mut'}">${x.ok > 0 ? 'Aplicada' : 'Já não se aplica'}</span>` : `<button class="btn quiet sm" data-aplica="${i}">Aplicar</button>`}</div></li>`).join('')}</ul>` : ''}`}</section>`;
 }
 function vPlano(){
@@ -431,69 +431,26 @@ function tick(){
 
 // ---------- desenho e eventos ----------
 // ---------- dúvidas ----------
-// Cada dúvida abre uma conversa no projeto do Claude, numa janela ao lado do site, e fica registada aqui.
-// Não há link que escreva a mensagem dentro de um projeto, por isso o texto vai copiado e cola-se no Claude.
+// Cada dúvida guarda a pergunta e, neste navegador, a conversa que tiveste com o Gemini.
 const duvs = () => S.temas.duv ?? [];
-const cola = /Mac|iPhone|iPad/.test(navigator.platform) ? 'Cmd + V' : 'Ctrl + V';
-const projOk = u => { try { const x = new URL(u); return x.protocol === 'https:' && x.hostname === 'claude.ai' ? x.href : ''; } catch { return ''; } };
 const curto = q => { const t = q.replace(/\s+/g, ' ').trim(); return t.length > 60 ? t.slice(0, 57).trimEnd()+'...' : t; };
 const temaDe = d => d.topic ? topic(uc(d.uc), d.topic)?.name ?? '' : '';
-const pedido = d => `Nova dúvida de estudo. Abre uma conversa só para ela, com o título "${uc(d.uc).short}: ${curto(d.q)}".
-
-Cadeira: ${uc(d.uc).name}
-${temaDe(d) ? `Tema: ${temaDe(d)}\n` : ''}Dúvida: ${d.q}
-
-Explica em português de Portugal, passo a passo e com um exemplo curto. No fim, faz-me uma pergunta para ver se percebi. É só para estudar: não mudes nada no site.`;
-const pedidoFinal = () => `Junta as conversas das minhas dúvidas de estudo deste projeto num só documento de revisão, por cadeira e por tema. Para cada dúvida escreve a pergunta, a explicação curta e o erro a evitar. No fim, diz-me que temas devo rever primeiro.
-
-Dúvidas registadas no site:
-${duvs().map(d => `- ${uc(d.uc).short}${temaDe(d) ? ', '+temaDe(d) : ''}: ${curto(d.q)}${d.done ? ' (resolvida)' : ''}${d.nota ? `\n  O que aprendi: ${d.nota.replace(/\s+/g, ' ')}` : ''}`).join('\n')}`;
-function copiar(t){
-  const a = document.createElement('textarea'), f = document.activeElement; a.value = t; a.className = 'vh'; document.body.append(a); a.select();
-  let ok = false; try { ok = document.execCommand('copy'); } catch {} a.remove(); f?.focus?.({ preventScroll:true }); return ok;
-}
-// metade direita do ecrã
-function aoLado(url){
-  const w = Math.floor(screen.availWidth/2), j = innerWidth < 760 ? window.open(url, '_blank') : window.open(url, '_blank', `popup,left=${(screen.availLeft ?? 0)+screen.availWidth-w},top=${screen.availTop ?? 0},width=${w},height=${screen.availHeight}`);
-  if (j) try { j.opener = null; } catch {} return !!j;
-}
-function levar(t){
-  const u = projOk(S.perfil.proj), ok = copiar(t), ab = aoLado(u), o = $('#dvO');
-  o.innerHTML = `<p>${ok ? `Pergunta copiada. No Claude, carrega em ${cola} e depois em Enter.` : 'Copia este texto e cola-o no Claude.'}</p>${ok ? '' : `<textarea readonly rows="6" aria-label="Texto para colar no Claude">${esc(t)}</textarea>`}${ab ? '' : `<p>O navegador bloqueou a janela. <a href="${esc(u)}" target="_blank" rel="noopener">Abrir o Claude</a></p>`}`; o.hidden = false;
-}
-function painelDuv(){
-  const tem = !!projOk(S.perfil.proj); $('#dvP').hidden = tem; $('#dvF').hidden = !tem; $('#dvM').hidden = !tem; $('#dvE').hidden = true;
-  const v = route(), u = v === 'tema' ? cur[0] : curUc, s = $('#dvU');
-  s.innerHTML = UCS.map(c => `<option value="${c.id}" ${c.id === u ? 'selected' : ''}>${esc(c.short)}</option>`).join('');
-  temasDuv(v === 'tema' && cur[1] !== 'rev' ? cur[1] : '');
-}
-const temasDuv = t => { $('#dvT').innerHTML = '<option value="">Sem tema</option>'+uc($('#dvU').value).topics.map(x => `<option value="${x.id}" ${x.id === t ? 'selected' : ''}>${esc(x.name)}</option>`).join(''); };
 const mudaDuv = (id, p) => change('temas', x => { x.duv = (x.duv ?? []).map(d => d.id === id ? { ...d, ...p } : d); });
+function novaDuv(q, u, t, nota = ''){ const d = { id:Date.now().toString(36)+Math.random().toString(36).slice(2, 6), uc:u, topic:t ?? '', q, nota, at:new Date().toISOString(), done:false }; change('temas', x => { x.duv = [...(x.duv ?? []), d]; }); return d.id; }
 function vDuvidas(){
   const l = duvs(), ab = l.filter(d => !d.done).length;
-  return `<h1>Dúvidas</h1><p class="mut" style="margin-top:8px">${l.length ? `${ab} por resolver, ${l.length-ab} ${l.length-ab === 1 ? 'resolvida' : 'resolvidas'}.` : 'Ainda não tens dúvidas registadas.'}</p>
-<div class="row" style="margin-top:20px"><button class="btn" data-nova>Nova dúvida</button>${l.length ? '<button class="btn quiet" data-final>Pedir resumo final</button>' : ''}</div>
-${P.byDate.map(c => { const m = l.filter(d => d.uc === c.id).sort((a,b) => !!a.done-!!b.done || b.at.localeCompare(a.at)); return m.length ? `<section class="card"><h2>${dot(c.id)}${esc(c.short)}</h2>${m.map(d => `<details class="acord" id="dv-${esc(d.id)}"><summary class="line t"><div><b class="qd">${esc(curto(d.q))}</b><span class="small mut">${esc([temaDe(d), shortD(d.at.slice(0,10))].filter(Boolean).join(', '))}</span></div><span class="small ${d.done ? 'good' : 'mut'}">${d.done ? 'Resolvida' : 'Por resolver'}</span></summary><div class="in">${curto(d.q) === d.q ? '' : `<p class="qd" style="margin-bottom:12px">${esc(d.q)}</p>`}<label for="dn-${esc(d.id)}">O que aprendi</label><textarea id="dn-${esc(d.id)}" rows="2" data-dnota="${esc(d.id)}">${esc(d.nota ?? '')}</textarea><label for="dl-${esc(d.id)}" style="display:block;margin:12px 0 6px">Link da conversa (opcional)</label><input id="dl-${esc(d.id)}" type="url" placeholder="https://claude.ai/..." data-dlink="${esc(d.id)}" value="${esc(d.url ?? '')}"><div class="row" style="margin-top:14px">${projOk(d.url) ? `<button class="btn sm" data-dabre="${esc(d.id)}">Abrir conversa</button>` : ''}<button class="btn quiet sm" data-dfeita="${esc(d.id)}">${d.done ? 'Voltar a abrir' : 'Marcar resolvida'}</button><button class="btn quiet sm" data-dapaga="${esc(d.id)}">Apagar</button></div></div></details>`).join('')}</section>` : ''; }).join('')}`;
+  return `<h1>Dúvidas</h1><p class="mut" style="margin-top:8px">${l.length ? `${ab} por resolver, ${l.length-ab} ${l.length-ab === 1 ? 'resolvida' : 'resolvidas'}.` : 'Pergunta ao Gemini e carrega em "Guardar dúvida" para ela ficar aqui.'}</p>
+<div class="row" style="margin-top:20px"><button class="btn" data-nova>Nova dúvida</button>${l.length ? '<button class="btn quiet" data-final>Resumir tudo com o Gemini</button>' : ''}</div>
+${P.byDate.map(c => { const m = l.filter(d => d.uc === c.id).sort((a,b) => !!a.done-!!b.done || b.at.localeCompare(a.at)); return m.length ? `<section class="card"><h2>${dot(c.id)}${esc(c.short)}</h2>${m.map(d => `<details class="acord" id="dv-${esc(d.id)}"><summary class="line t"><div><b class="qd">${esc(curto(d.q))}</b><span class="small mut">${esc([temaDe(d), shortD(d.at.slice(0,10))].filter(Boolean).join(', '))}</span></div><span class="small ${d.done ? 'good' : 'mut'}">${d.done ? 'Resolvida' : 'Por resolver'}</span></summary><div class="in">${curto(d.q) === d.q ? '' : `<p class="qd" style="margin-bottom:12px">${esc(d.q)}</p>`}<label for="dn-${esc(d.id)}">O que aprendi</label><textarea id="dn-${esc(d.id)}" rows="2" data-dnota="${esc(d.id)}">${esc(d.nota ?? '')}</textarea><div class="row" style="margin-top:14px"><button class="btn sm" data-dconv="${esc(d.id)}">${window.gemini?.tem(d.id) ? 'Continuar conversa' : 'Perguntar ao Gemini'}</button><button class="btn quiet sm" data-dfeita="${esc(d.id)}">${d.done ? 'Voltar a abrir' : 'Marcar resolvida'}</button><button class="btn quiet sm" data-dapaga="${esc(d.id)}">Apagar</button></div></div></details>`).join('')}</section>` : ''; }).join('')}`;
 }
 document.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-  if ('final' in d){ $('#dvO').hidden = true; window.abrePainel('duv'); if (projOk(S.perfil.proj)) levar(pedidoFinal()); }
-  else if (d.dabre) aoLado(projOk(duvs().find(x => x.id === d.dabre)?.url));
+  if ('final' in d) window.gemini.pergunta('Resume todas as minhas dúvidas, por cadeira. Para cada uma escreve a ideia certa em uma ou duas frases e o erro a evitar. No fim, diz-me que temas devo rever primeiro.');
+  else if (d.dconv){ const x = duvs().find(y => y.id === d.dconv); if (x) window.gemini.tem(x.id) ? window.gemini.continua(x.id) : window.gemini.pergunta(`${uc(x.uc).short}${temaDe(x) ? ', '+temaDe(x) : ''}: ${x.q}`); }
+  else if (d.ajuda){ const [u,t,i] = d.ajuda.split('.'); window.gemini.pergunta(`Ajuda-me com o exercício ${+i+1} de "${topic(uc(u), t).name}" (${uc(u).short}). Dá-me só o primeiro passo.`); }
   else if (d.dfeita) mudaDuv(d.dfeita, { done:!duvs().find(x => x.id === d.dfeita)?.done });
-  else if (d.dapaga){ if (b.dataset.certo) change('temas', x => { x.duv = (x.duv ?? []).filter(y => y.id !== d.dapaga); }); else { b.dataset.certo = 1; b.textContent = 'Apagar mesmo?'; } } });
-document.addEventListener('change', e => { const t = e.target, d = t.dataset;
-  if (d.dnota) mudaDuv(d.dnota, { nota:t.value.trim() });
-  else if (d.dlink){ const v = t.value.trim(); if (v && !projOk(v)){ say('O link da conversa tem de começar por https://claude.ai/.'); return; } say(''); mudaDuv(d.dlink, { url:v }); } });
-function ligaDuv(){
-  const err = t => { $('#dvE').textContent = t; $('#dvE').hidden = !t; };
-  $('#dvU').addEventListener('change', () => temasDuv(''));
-  $('#dvP').addEventListener('submit', e => { e.preventDefault(); const u = projOk($('#dvL').value.trim()); if (!u) return err('O endereço tem de começar por https://claude.ai/.'); change('perfil', p => { p.proj = u; }); painelDuv(); $('#dvQ').focus(); });
-  $('#dvM').addEventListener('click', () => { $('#dvL').value = S.perfil.proj ?? ''; change('perfil', p => { delete p.proj; }); painelDuv(); $('#dvO').hidden = true; $('#dvL').focus(); });
-  $('#dvF').addEventListener('submit', e => { e.preventDefault(); const q = $('#dvQ').value.trim(); if (!q) return err('Escreve primeiro a tua dúvida.'); err('');
-    const d = { id:Date.now().toString(36)+Math.random().toString(36).slice(2, 6), uc:$('#dvU').value, topic:$('#dvT').value, q, at:new Date().toISOString(), done:false };
-    levar(pedido(d)); change('temas', x => { x.duv = [...(x.duv ?? []), d]; }); $('#dvQ').value = ''; });
-  $('#dvQ').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) $('#dvF').requestSubmit(); });
-}
-Object.assign(window, { painelDuv, ligaDuv, temProj:() => !!projOk(S.perfil.proj) });
+  else if (d.dapaga){ if (b.dataset.certo){ window.gemini.esquece(d.dapaga); change('temas', x => { x.duv = (x.duv ?? []).filter(y => y.id !== d.dapaga); }); } else { b.dataset.certo = 1; b.textContent = 'Apagar mesmo?'; } } });
+document.addEventListener('change', e => { const d = e.target.dataset; if (d.dnota) mudaDuv(d.dnota, { nota:e.target.value.trim() }); });
+
 const V = { hoje:vHoje, estudar:vEstudar, tema:vTema, plano:vPlano, notas:vNotas, calendario:vCal, testes:vTestes, sim:vSim, rever:vRever, duvidas:vDuvidas };
 let view = '', timer = 0, stale = false;
 const typing = () => app.contains(document.activeElement) && document.activeElement.dataset.dirty;
@@ -620,13 +577,67 @@ app.addEventListener('change', e => {
 const tipE = $('#tip');
 addEventListener('pointermove', e => { const t = e.target.closest?.('[data-tip]'); if (!t){ tipE.hidden = true; return; } if (tipE.dataset.t !== t.dataset.tip){ tipE.dataset.t = t.dataset.tip; tipE.textContent = t.dataset.tip; } tipE.hidden = false; const w = tipE.offsetWidth, h = tipE.offsetHeight; tipE.style.left = Math.max(8, Math.min(innerWidth-w-8, e.clientX+14))+'px'; tipE.style.top = (e.clientY-h-12 < 8 ? e.clientY+16 : e.clientY-h-12)+'px'; });
 addEventListener('scroll', () => { tipE.hidden = true; }, { passive:true });
-// o que o painel do Claude sabe da página aberta
+// ---------- o que o Gemini vê e faz ----------
 window.siteTexto = texto;
-window.siteContexto = () => { const l = [`Hoje é ${longD(today())}.`, 'Provas: '+P.byDate.map(c => { const s = P.st[c.id]; return `${c.name} a ${shortD(c.exam.date)}${c.exam.time ? ' às '+c.exam.time : ''}${s.goal == null ? '' : ` (precisa de ${num(s.goal)} para acabar com ${target(c)})`}`; }).join('; ')+'.'];
-  const n = next(); if (n) l.push(`Próxima sessão do plano: ${uc(n.uc).name}, ${topic(uc(n.uc), n.topic).name}.`);
-  if (view === 'estudar') l.push('Está a ver a cadeira '+uc(curUc).name+'.'); if (view === 'sim' && run?.phase === 'test') l.push('Está a fazer um simulacro com o tempo a contar. Não dês as respostas, só pistas.');
-  if (view === 'tema'){ const c = uc(cur[0]), t = topic(c, cur[1] === 'rev' ? '_rev' : cur[1]); l.push(`Está a ver o tema "${t.name}" de ${c.name}.`); const r = RESUMOS[cur[0]]?.[cur[1]]; if (r) l.push('Resumo do tema:\n'+r.trim()); if (tab === 'ex') l.push('Exercícios na página:\n'+exs(cur[0], cur[1]).map((e,i) => `${i+1}. ${e.q}`).join('\n')); }
-  return l.join('\n'); };
+window.siteSugestoes = () => view === 'tema' ? ['Explica-me este tema de forma simples', 'Faz-me três perguntas sobre isto', 'O que costuma sair disto na prova?'] : ['O que devo estar a estudar agora?', 'Estou a cumprir o plano?', 'Qual é a cadeira que mais me preocupa?'];
+const emProva = () => view === 'sim' && run?.phase === 'test';
+function pagina(){
+  if (emProva()) return 'Está a fazer o simulacro '+SIMS[sid].name+' com o tempo a contar. Não dês respostas nem pistas até acabar.';
+  if (view === 'tema'){ const c = uc(cur[0]), t = topic(c, cur[1] === 'rev' ? '_rev' : cur[1]); return `Tema "${t.name}" de ${c.name} (${c.id}, ${t.id}), separador ${tab === 'ex' ? 'exercícios' : 'resumo'}.`; }
+  if (view === 'estudar') return 'Cadeira '+uc(curUc).name+'.';
+  return { hoje:'Hoje', plano:'Plano', notas:'Notas', calendario:'Calendário', testes:'Testes', rever:'Exercícios para rever', duvidas:'Dúvidas', sim:'Resultado de um simulacro' }[view] ?? view;
+}
+const agora = () => { const n = nowM(), i = SLOTS.findIndex(s => n >= mins(s[0]) && n < mins(s[1])); return i >= 0 ? `Está na sessão das ${SLOTS[i][0]} às ${SLOTS[i][1]}.` : n < mins(SLOTS[0][0]) ? 'O estudo de hoje ainda não começou.' : n >= mins(SLOTS.at(-1)[1]) ? 'O horário de estudo de hoje já acabou.' : n >= mins(LUNCH[0]) && n < mins(LUNCH[1]) ? 'Está na hora de almoço.' : 'Está num intervalo.'; };
+function dados(){
+  const d = P.days.find(x => x.date === today()), n = next(), g = S.perfil.grades, l = [];
+  l.push('DADOS DO SITE', dadosPlano().replace('Cadeiras (código: situação)', agora()+'\nCadeiras (código: situação)'));
+  l.push('Horário de hoje:', d ? d.off ? 'Folga.' : d.items.map((x,i) => x ? `- ${SLOTS[i].join(' às ')}: ${uc(x.uc).name}${x.topic ? ', '+topic(uc(x.uc), x.topic).name : ''} (${x.log ? 'feita' : x.missed ? 'passou e não foi feita' : 'por fazer'})` : '').filter(Boolean).join('\n') || 'Sem sessões.' : 'Fora do plano.');
+  l.push(run && run.phase !== 'break' ? `Contador a decorrer: ${runName()} de ${uc(run.uc).name}.` : 'Não há contador a decorrer.', n ? `Próxima sessão por fazer: ${n.date} às ${SLOTS[n.slot][0]}, ${uc(n.uc).name}, ${topic(uc(n.uc), n.topic).name}.` : 'Não há mais sessões no plano.');
+  l.push('Notas e regras das cadeiras:', ...UCS.map(c => `- ${c.id}: ${c.parts.map(p => `${p.name} ${g[c.id+'.'+p.id] != null && g[c.id+'.'+p.id] !== '' ? num(g[c.id+'.'+p.id]) : p.exam ? '(prova de janeiro)' : '(sem nota)'}`).join('; ')}. ${c.rule} ${c.minText} Prova: ${c.format} ${c.foco}`));
+  const dom = UCS.flatMap(c => c.topics.filter(t => S.temas.done[c.id+'.'+t.id]).map(t => `${c.id}.${t.id} ${t.name}`)); l.push('Temas dominados: '+(dom.join('; ') || 'nenhum')+'.');
+  l.push(`Exercícios para rever hoje: ${due().length}. Exercícios feitos: ${UCS.map(c => `${c.short} ${c.topics.reduce((a,t) => a+doneEx(c.id, t.id), 0)} de ${c.topics.reduce((a,t) => a+exs(c.id, t.id).length, 0)}`).join(', ')}.`);
+  l.push('Simulacros: '+Object.keys(SIMS).map(k => { const b = simBest(k)[0]; return `${SIMS[k].name} (${uc(SIMS[k].uc).short}): ${b ? num(in20(k, b[1].m))+' em 20' : 'por fazer'}`; }).join('; ')+'.');
+  l.push('Prazos: '+PRAZOS.map(z => `${z.name}, ${z.date}`).join('; ')+'.');
+  const nt = S.log.filter(x => x.note).slice(-15); if (nt.length) l.push('Notas das sessões:', ...nt.map(x => `- ${x.date}, ${uc(x.uc).short}: ${x.note}${x.solved ? ' (resolvido)' : ''}`));
+  if (duvs().length) l.push('Dúvidas guardadas:', ...duvs().map(x => `- ${uc(x.uc).short}${temaDe(x) ? ', '+temaDe(x) : ''}: ${x.q}${x.nota ? ' | Aprendeu: '+x.nota : ''}${x.done ? ' (resolvida)' : ' (por resolver)'}`));
+  l.push('Página aberta: '+pagina());
+  return l.join('\n');
+}
+const str = (description, e) => ({ type:'STRING', description, ...(e ? { enum:e } : {}) }), ucE = UCS.map(c => c.id), obj = (properties, required) => ({ type:'OBJECT', properties, required });
+const funcoes = [
+  { name:'ler_tema', description:'Lê o resumo e os exercícios com resolução de um tema do site.', parameters:obj({ cadeira:str('Código da cadeira', ucE), tema:str('Código do tema, como nos dados') }, ['cadeira','tema']) },
+  { name:'abrir_pagina', description:'Abre uma página do site. Para um tema, indica cadeira e tema. Para uma cadeira, indica só a cadeira.', parameters:obj({ pagina:str('Página', ['hoje','estudar','testes','calendario','plano','notas','duvidas','rever','tema']), cadeira:str('Código da cadeira', ucE), tema:str('Código do tema') }, ['pagina']) },
+  { name:'trocar_sessoes', description:'Troca num dia do plano sessões de uma cadeira por outra. O resto do dia fica igual e os outros dias ajustam-se.', parameters:obj({ data:str('AAAA-MM-DD'), tirar:str('Cadeira a tirar', ucE), por:str('Cadeira a pôr', ucE), sessoes:{ type:'INTEGER', description:'Quantas sessões de 30 minutos. Sem este valor troca todas.' } }, ['data','tirar','por']) },
+  { name:'mudar_sessao', description:'Muda a cadeira ou o tema de uma sessão, pela hora a que começa.', parameters:obj({ data:str('AAAA-MM-DD'), hora:str('Hora de início', SLOTS.map(s => s[0])), cadeira:str('Cadeira, ou livre para deixar a hora vazia', [...ucE, 'livre']), tema:str('Código do tema. Sem este valor o site escolhe.') }, ['data','hora','cadeira']) },
+  { name:'marcar_folga', description:'Marca ou tira a folga de um dia.', parameters:obj({ data:str('AAAA-MM-DD'), folga:{ type:'BOOLEAN' } }, ['data','folga']) },
+  { name:'repor_dia', description:'Volta ao plano automático num dia que foi editado.', parameters:obj({ data:str('AAAA-MM-DD') }, ['data']) },
+  { name:'comecar_sessao', description:'Abre um tema e começa já o contador de 30 minutos.', parameters:obj({ cadeira:str('Código da cadeira', ucE), tema:str('Código do tema') }, ['cadeira','tema']) },
+  { name:'marcar_tema', description:'Marca ou desmarca um tema como dominado.', parameters:obj({ cadeira:str('Código da cadeira', ucE), tema:str('Código do tema'), dominado:{ type:'BOOLEAN' } }, ['cadeira','tema','dominado']) },
+  { name:'guardar_duvida', description:'Guarda uma dúvida na página Dúvidas, com o que a pessoa aprendeu.', parameters:obj({ cadeira:str('Código da cadeira', ucE), tema:str('Código do tema'), duvida:str('A dúvida, numa frase'), aprendi:str('O que ficou claro, numa ou duas frases') }, ['cadeira','duvida']) }
+];
+// devolve { erro } ou dados; feito é a frase que aparece na conversa e desfaz diz se dá para voltar atrás
+function faz(nome, a){
+  const c = a.cadeira && a.cadeira !== 'livre' ? UCS.find(x => x.id === a.cadeira) : null, t = c && a.tema ? a.tema === '_rev' || a.tema === 'rev' ? { id:'_rev', name:'Revisão geral' } : c.topics.find(x => x.id === a.tema) : null;
+  if (a.cadeira && a.cadeira !== 'livre' && !c) return { erro:'Não existe essa cadeira.' }; if (a.tema && !t) return { erro:'Esse tema não existe nesta cadeira. Temas: '+(c?.topics.map(x => x.id+' = '+x.name).join('; ') ?? '') };
+  const d = a.data && P.days.find(x => x.date === a.data); if (a.data && (!d || a.data < today())) return { erro:'Esse dia não está no plano ou já passou.' };
+  const dia = d && rel(d.date).toLowerCase()+', '+shortD(d.date), fim = feito => ({ feito, desfaz:true, dia:d ? (compute(), contas(P.days.find(x => x.date === d.date))) : undefined });
+  if (nome === 'ler_tema'){ if (emProva()) return { erro:'Há um simulacro a decorrer.' }; if (!c || !t) return { erro:'Falta a cadeira ou o tema.' }; return { tema:t.name, resumo:RESUMOS[c.id]?.[t.id] ?? 'Sem resumo.', exercicios:exs(c.id, t.id).map((e,i) => ({ n:i+1, pergunta:e.q, ...(e.o ? { opcoes:e.o, certa:e.o[e.c] } : {}), resolucao:e.r ?? '' })) }; }
+  if (nome === 'abrir_pagina'){ if (emProva()) return { erro:'Há um simulacro a decorrer.' }; location.hash = t ? at(c.id, t.id).slice(1) : c && ['estudar','tema'].includes(a.pagina) ? 'e-'+c.id : V[a.pagina] && a.pagina !== 'tema' ? a.pagina : 'estudar'; return { ok:true }; }
+  if (nome === 'trocar_sessoes'){ const de = UCS.find(x => x.id === a.tirar), p = uc(a.por); if (!de || !UCS.some(x => x.id === a.por) || !d || de.id === p.id) return { erro:'Dados em falta ou cadeiras iguais.' }; if (!vivas(d).some(x => x.id === p.id)) return { erro:`A prova de ${p.short} já passou nesse dia.` }; if (d.off) return { erro:'Esse dia está marcado como folga.' };
+    const n = trocar(d.date, de.id, p.id, a.sessoes >= 1 ? Math.floor(a.sessoes) : 9); return n ? fim(`${cap(dia)}: ${secs(n)} de ${de.short} para ${p.short}`) : { erro:`Nesse dia não há sessões de ${de.short} por fazer.` }; }
+  if (nome === 'mudar_sessao'){ const i = SLOTS.findIndex(s => s[0] === a.hora); if (!d || i < 0) return { erro:'Falta o dia ou a hora.' }; if (d.off || !abertas(d).includes(i)) return { erro:'Essa sessão já não se pode mudar.' }; if (c && !vivas(d).some(x => x.id === c.id)) return { erro:`A prova de ${c.short} já passou nesse dia.` };
+    mudaDia(d.date, e => { e[i] = c ? c.id+(t ? '.'+t.id : '') : ''; }); return fim(`${cap(dia)} às ${a.hora}: ${c ? c.short+(t ? ', '+t.name : '') : 'livre'}`); }
+  if (nome === 'marcar_folga'){ if (!d) return { erro:'Falta o dia.' }; change('perfil', p => { p.off = p.off.filter(x => x !== d.date); if (a.folga) p.off.push(d.date); }); return fim(a.folga ? `Folga ${dia}` : `Sem folga ${dia}`); }
+  if (nome === 'repor_dia'){ if (!d?.edited) return { erro:'Esse dia não foi editado.' }; change('perfil', p => { p.edit = { ...p.edit }; delete p.edit[d.date]; }); return fim(`${cap(dia)}: plano automático`); }
+  if (nome === 'comecar_sessao'){ if (!c || !t) return { erro:'Falta a cadeira ou o tema.' }; if (run && run.phase !== 'break') return { erro:'Já há um contador a decorrer.' }; const n = next(); begin(n && n.date === today() && n.uc === c.id && n.topic === t.id ? n : { uc:c.id, topic:t.id }); return { feito:`Contador a decorrer: ${c.short}, ${t.name}` }; }
+  if (nome === 'marcar_tema'){ if (!c || !t || t.id === '_rev') return { erro:'Falta a cadeira ou o tema.' }; const k = c.id+'.'+t.id; change('temas', x => { x.done = { ...x.done }; if (a.dominado) x.done[k] = true; else delete x.done[k]; }); return fim(`${c.short}, ${t.name}: ${a.dominado ? 'dominado' : 'por dominar'}`); }
+  if (nome === 'guardar_duvida'){ if (!c || !String(a.duvida ?? '').trim()) return { erro:'Falta a cadeira ou a dúvida.' }; novaDuv(String(a.duvida).trim(), c.id, t?.id, String(a.aprendi ?? '').trim()); return fim(`Dúvida guardada em ${c.short}`); }
+  return { erro:'Essa função não existe.' };
+}
+window.site = { dados:() => { compute(); return dados(); }, funcoes, faz:(n, a) => { compute(); return faz(n, a); },
+  foto:() => clone({ edit:S.perfil.edit ?? {}, off:S.perfil.off, done:S.temas.done, duv:duvs() }),
+  volta(f){ change('perfil', p => { p.edit = f.edit; p.off = f.off; }); change('temas', x => { x.done = f.done; x.duv = f.duv; }); },
+  guardaDuvida:q => view === 'tema' ? novaDuv(q, cur[0], cur[1] === 'rev' ? '' : cur[1]) : novaDuv(q, curUc, '') };
 window.claude?.hot?.snapshot?.(() => ({ run }));
 dark.addEventListener('change', pintaModo); new MutationObserver(pintaModo).observe(document.documentElement, { attributes:true, attributeFilter:['data-theme'] });
 pintaModo(); render(); $('#sair').hidden = !!window.claude; porta(!window.claude && !store.get('entrou')); drawBar(); setInterval(tick, 250); connect();
