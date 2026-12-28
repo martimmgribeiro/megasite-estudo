@@ -583,7 +583,7 @@ window.siteSugestoes = () => view === 'tema' ? ['Explica-me este tema de forma s
 const emProva = () => view === 'sim' && run?.phase === 'test';
 function pagina(){
   if (emProva()) return 'Está a fazer o simulacro '+SIMS[sid].name+' com o tempo a contar. Não dês respostas nem pistas até acabar.';
-  if (view === 'tema'){ const c = uc(cur[0]), t = topic(c, cur[1] === 'rev' ? '_rev' : cur[1]); return `Tema "${t.name}" de ${c.name} (${c.id}, ${t.id}), separador ${tab === 'ex' ? 'exercícios' : 'resumo'}.`; }
+  if (view === 'tema'){ const c = uc(cur[0]), t = topic(c, cur[1] === 'rev' ? '_rev' : cur[1]); return `Tema "${t.name}" de ${c.name} (${c.id}, ${t.id}), separador ${tab === 'ex' ? 'exercícios' : 'resumo'}.${RESUMOS[c.id]?.[t.id] ? '\nResumo deste tema:\n'+RESUMOS[c.id][t.id].trim() : ''}${tab === 'ex' ? '\nExercícios desta página:\n'+exs(c.id, t.id).map((e,i) => `${i+1}. ${e.q}${e.o ? ' Opções: '+e.o.join(' / ') : ''}\nResolução: ${e.r ?? ''}`).join('\n') : ''}`; }
   if (view === 'estudar') return 'Cadeira '+uc(curUc).name+'.';
   return { hoje:'Hoje', plano:'Plano', notas:'Notas', calendario:'Calendário', testes:'Testes', rever:'Exercícios para rever', duvidas:'Dúvidas', sim:'Resultado de um simulacro' }[view] ?? view;
 }
